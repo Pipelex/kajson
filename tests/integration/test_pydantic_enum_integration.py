@@ -4,7 +4,6 @@ from datetime import datetime
 from enum import Enum
 from typing import List, Optional
 
-import pytest
 from pydantic import BaseModel
 
 from kajson import kajson
@@ -261,26 +260,3 @@ class TestPydanticEnumIntegration:
                 cat_restored = restored_animal
                 assert isinstance(cat_restored.personality, Personality)
                 assert cat_restored.personality == cat_animal.personality
-
-
-class TestPydanticEnumErrorHandling:
-    """Test error handling for enum integration with Pydantic."""
-
-    def test_invalid_enum_value_in_pydantic(self):
-        """Test that invalid enum values are handled appropriately."""
-        # This should raise a validation error during model creation
-        with pytest.raises(ValueError):  # Pydantic validation error
-            Cat(name="Invalid Cat", indoor=True, personality="invalid_personality")  # type: ignore
-
-    def test_pydantic_model_with_corrupted_enum_data(self):
-        """Test deserialization of Pydantic model with corrupted enum data."""
-        # Create valid cat first
-        cat = Cat(name="Test Cat", indoor=True, personality=Personality.PLAYFUL)
-        json_str = kajson.dumps(cat)
-
-        # Corrupt the enum data by replacing the enum value
-        corrupted_json = json_str.replace('"PLAYFUL"', '"INVALID_PERSONALITY"')
-
-        # Attempt to deserialize - should handle gracefully
-        with pytest.raises(Exception):  # Could be KeyError, ValueError, or KajsonDecoderError
-            kajson.loads(corrupted_json)

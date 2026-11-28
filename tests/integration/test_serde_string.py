@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import datetime
 import logging
-from typing import Any, Dict
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -58,14 +58,12 @@ class TestKajsonStringSerDe:
         assert test_obj == deserialized
 
     @pytest.mark.parametrize(
-        "test_obj, _test_obj_dict, _test_obj_dict_typed, test_obj_json_str4",
+        "test_obj, test_obj_json_str4",
         SerDeTestCases.PYDANTIC_FULL_CHECKS,
     )
     def test_roundtrip_pydantic_full(
         self,
         test_obj: BaseModel,
-        _test_obj_dict: Dict[str, Any],
-        _test_obj_dict_typed: Dict[str, Any],
         test_obj_json_str4: str,
     ) -> None:
         """Full round-trip on tricky Pydantic model including string equality.

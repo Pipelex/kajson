@@ -3,12 +3,10 @@
 
 import logging
 from datetime import datetime
-from typing import Any, ClassVar, Dict, List, Tuple, TypeVar
+from typing import Any, ClassVar, Dict, List, Tuple
 
 from pydantic import BaseModel, Field, RootModel
 from typing_extensions import override
-
-BaseModelType = TypeVar("BaseModelType", bound=BaseModel)
 
 
 class Number(BaseModel):
@@ -57,10 +55,6 @@ class SubClass2(SubModel):
     other_value_2: float
 
 
-class ModelToTweak(BaseModel):
-    name: str
-
-
 class PydanticWithTrickySubClasses(BaseModel):
     name: str
     sub_model: SubModel
@@ -107,17 +101,6 @@ obj_pydantic_tricky_types_json_str4 = """{
     "__module__": "tests.test_data"
 }"""
 
-obj_pydantic_tricky_types_dict = {
-    "created_at": "2023-01-01T12:00:00",
-    "updated_at": "2023-01-02T12:13:25",
-    "my_number": {"value": 42},
-}
-obj_pydantic_tricky_types_dict_typed: Dict[str, Any] = {
-    "created_at": datetime(2023, 1, 1, 12, 0),
-    "updated_at": datetime(2023, 1, 2, 12, 13, 25),
-    "my_number": {"value": 42},
-}
-
 obj_pydantic_tricky_types_json_str4_with_validation_error = """{
     "created_at": {
         "datetime": "2023-01-01 12:00:00.000000",
@@ -156,11 +139,7 @@ MyDictType = Dict[str, Any]
 
 
 class MyRootModel(RootModel[MyDictType]):
-    def check(self):
-        if not self.root:
-            logging.debug("self.root is empty")
-        logging.debug(f"self.root.items(): {self.root.items()}")
-        logging.debug(f"self.root: {self.root}")
+    pass
 
 
 my_root_model = MyRootModel(root={"a": 1, "b": 2})
@@ -172,15 +151,7 @@ class SerDeTestCases:
         obj_pydantic_tricky_sub_classes,
         my_root_model,
     ]
-    PYDANTIC_FULL_CHECKS: ClassVar[List[Tuple[BaseModel, Dict[str, Any], Dict[str, Any], str]]] = [
-        (
-            obj_pydantic_tricky_types,
-            obj_pydantic_tricky_types_dict,
-            obj_pydantic_tricky_types_dict_typed,
-            obj_pydantic_tricky_types_json_str4,
-        )
-    ]
-    PYDANTIC_STR_CHECKS: ClassVar[List[Tuple[BaseModel, str]]] = [
+    PYDANTIC_FULL_CHECKS: ClassVar[List[Tuple[BaseModel, str]]] = [
         (
             obj_pydantic_tricky_types,
             obj_pydantic_tricky_types_json_str4,
