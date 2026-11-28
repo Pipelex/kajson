@@ -3,12 +3,10 @@
 
 import logging
 from datetime import datetime
-from typing import Any, ClassVar, Dict, List, Tuple, TypeVar
+from typing import Any, ClassVar, Dict, List, Tuple
 
 from pydantic import BaseModel, Field, RootModel
 from typing_extensions import override
-
-BaseModelType = TypeVar("BaseModelType", bound=BaseModel)
 
 
 class Number(BaseModel):
@@ -55,10 +53,6 @@ class SubClass1(SubModel):
 
 class SubClass2(SubModel):
     other_value_2: float
-
-
-class ModelToTweak(BaseModel):
-    name: str
 
 
 class PydanticWithTrickySubClasses(BaseModel):
@@ -156,11 +150,7 @@ MyDictType = Dict[str, Any]
 
 
 class MyRootModel(RootModel[MyDictType]):
-    def check(self):
-        if not self.root:
-            logging.debug("self.root is empty")
-        logging.debug(f"self.root.items(): {self.root.items()}")
-        logging.debug(f"self.root: {self.root}")
+    pass
 
 
 my_root_model = MyRootModel(root={"a": 1, "b": 2})
@@ -177,12 +167,6 @@ class SerDeTestCases:
             obj_pydantic_tricky_types,
             obj_pydantic_tricky_types_dict,
             obj_pydantic_tricky_types_dict_typed,
-            obj_pydantic_tricky_types_json_str4,
-        )
-    ]
-    PYDANTIC_STR_CHECKS: ClassVar[List[Tuple[BaseModel, str]]] = [
-        (
-            obj_pydantic_tricky_types,
             obj_pydantic_tricky_types_json_str4,
         )
     ]
