@@ -1,10 +1,13 @@
 """Unit tests for enum serialization and deserialization."""
 
-from enum import Enum, IntEnum, auto
+from enum import Enum, IntEnum, IntFlag, auto
+from typing import Annotated
 
 import pytest
+from pydantic import BaseModel, ConfigDict, Field
 
 from kajson import kajson
+from kajson.exceptions import KajsonDecoderError
 from kajson.json_decoder import UniversalJSONDecoder
 
 
@@ -22,6 +25,45 @@ class IntegerEnum(IntEnum):
     FIRST = 1
     SECOND = 2
     THIRD = 3
+
+
+class StringEnum(str, Enum):
+    """String-valued enum, the shape StrEnum has from Python 3.11, for testing."""
+
+    ALPHA = "alpha"
+    BETA = "beta"
+
+
+class IntegerFlag(IntFlag):
+    """Integer flag for testing."""
+
+    READ = 1
+    WRITE = 2
+
+
+class ModelWithValueEnums(BaseModel):
+    """A model whose fields are typed with enums that encode as plain values."""
+
+    level: IntegerEnum
+    tag: StringEnum
+    flags: IntegerFlag
+
+
+class StrictModelWithIntEnum(BaseModel):
+    """A strict model, which refuses the bare value of an IntEnum field."""
+
+    model_config = ConfigDict(strict=True)
+
+    level: IntegerEnum
+
+
+class StrictModelWithLaxIntEnumField(BaseModel):
+    """A strict model whose IntEnum field and list items opt out of strictness, so the bare values validate into members."""
+
+    model_config = ConfigDict(strict=True)
+
+    level: IntegerEnum = Field(strict=False)
+    levels: list[Annotated[IntegerEnum, Field(strict=False)]]
 
 
 class AutoEnum(Enum):
@@ -60,17 +102,52 @@ class TestEnumSerialization:
         assert '"__class__": "SimpleEnum"' in json_str
         assert '"__module__": "tests.unit.test_enum_serialization"' in json_str
 
-    def test_integer_enum_serialization(self):
-        """Test serialization of integer enum."""
-        enum_value = IntegerEnum.SECOND
+    @pytest.mark.parametrize(
+        "member, expected_json, expected_value",
+        [
+            (IntegerEnum.SECOND, "2", 2),
+            (StringEnum.ALPHA, '"alpha"', "alpha"),
+            (IntegerFlag.READ | IntegerFlag.WRITE, "3", 3),
+        ],
+    )
+    def test_int_and_str_enum_members_encode_as_plain_values(self, member: Enum, expected_json: str, expected_value: object):
+        """An IntEnum, IntFlag or str-valued enum member is written as its plain value, with no class marker, so it decodes as that value."""
+        json_str = kajson.dumps(member)
+        assert json_str == expected_json
 
-        # Serialize
-        json_str = kajson.dumps(enum_value)
+        decoded = kajson.loads(json_str)
+        assert decoded == expected_value
+        assert type(decoded) is type(expected_value)
 
-        # IntEnum inherits from int, so it may serialize as plain integer
-        # But roundtrip should still work - we'll test that separately
-        # For now, just check it serializes to something reasonable
-        assert json_str is not None
+    def test_int_and_str_enum_fields_of_a_pydantic_model_round_trip_as_members(self):
+        """A field typed with the enum gets its member back: pydantic validates the plain value into it."""
+        original = ModelWithValueEnums(level=IntegerEnum.THIRD, tag=StringEnum.BETA, flags=IntegerFlag.WRITE)
+
+        json_str = kajson.dumps(original)
+        assert '"level": 3' in json_str
+        restored = kajson.loads(json_str)
+
+        assert restored == original
+        assert type(restored.level) is IntegerEnum
+        assert type(restored.tag) is StringEnum
+        assert type(restored.flags) is IntegerFlag
+
+    def test_strict_model_refuses_the_bare_value_of_an_int_enum_field(self):
+        """A strict model rejects the plain int kajson writes for an IntEnum member."""
+        json_str = kajson.dumps(StrictModelWithIntEnum(level=IntegerEnum.SECOND))
+
+        with pytest.raises(KajsonDecoderError, match="Input should be an instance of IntegerEnum"):
+            kajson.loads(json_str)
+
+    def test_strict_model_round_trips_an_int_enum_field_declared_lax(self):
+        """Field(strict=False) on the enum, as a field or as a list's items, lets a strict model get its members back."""
+        original = StrictModelWithLaxIntEnumField(level=IntegerEnum.SECOND, levels=[IntegerEnum.FIRST, IntegerEnum.THIRD])
+
+        restored = kajson.loads(kajson.dumps(original))
+
+        assert restored == original
+        assert type(restored.level) is IntegerEnum
+        assert [type(level) for level in restored.levels] == [IntegerEnum, IntegerEnum]
 
     def test_auto_enum_serialization(self):
         """Test serialization of auto-generated enum."""
