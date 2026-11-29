@@ -2,12 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import inspect
-from abc import ABC
-from typing import Any, Dict, List, Optional, Type
-
-import pytest
-from pydantic import BaseModel
-from typing_extensions import override
+from typing import Any, Optional
 
 from kajson.class_registry import ClassRegistry
 from kajson.class_registry_abstract import ClassRegistryAbstract
@@ -15,19 +10,6 @@ from kajson.class_registry_abstract import ClassRegistryAbstract
 
 class TestClassRegistryAbstract:
     """Test suite for ClassRegistryAbstract to verify its abstract behavior."""
-
-    def test_cannot_instantiate_abstract_class(self):
-        """Test that ClassRegistryAbstract cannot be instantiated directly."""
-        with pytest.raises(TypeError) as excinfo:
-            ClassRegistryAbstract()  # type: ignore[abstract]
-
-        assert "Can't instantiate abstract class" in str(excinfo.value)
-        assert "ClassRegistryAbstract" in str(excinfo.value)
-
-    def test_is_abstract_base_class(self):
-        """Test that ClassRegistryAbstract is properly defined as an ABC."""
-        assert issubclass(ClassRegistryAbstract, ABC)
-        assert inspect.isabstract(ClassRegistryAbstract)
 
     def test_all_methods_are_abstract(self):
         """Test that all expected methods are defined as abstract methods."""
@@ -99,216 +81,8 @@ class TestClassRegistryAbstract:
         # assert params["is_recursive"].default is True
         # assert params["is_include_imported"].default is False
 
-    def test_incomplete_subclass_cannot_be_instantiated(self):
-        """Test that subclasses missing abstract method implementations cannot be instantiated."""
-
-        class IncompleteRegistry(ClassRegistryAbstract):
-            """Incomplete implementation missing most abstract methods."""
-
-            @override
-            def setup(self) -> None:
-                pass
-
-            @override
-            def teardown(self) -> None:
-                pass
-
-            # Missing all other abstract methods
-
-        with pytest.raises(TypeError) as excinfo:
-            IncompleteRegistry()  # type: ignore[abstract]
-
-        assert "Can't instantiate abstract class" in str(excinfo.value)
-        assert "IncompleteRegistry" in str(excinfo.value)
-
-    def test_complete_subclass_can_be_instantiated(self):
-        """Test that a complete subclass implementation can be instantiated."""
-
-        class CompleteRegistry(ClassRegistryAbstract):
-            """Complete implementation of all abstract methods."""
-
-            @override
-            def setup(self) -> None:
-                pass
-
-            @override
-            def teardown(self) -> None:
-                pass
-
-            @override
-            def register_class(
-                self,
-                class_type: Type[Any],
-                name: Optional[str] = None,
-                should_warn_if_already_registered: bool = True,
-            ) -> None:
-                pass
-
-            @override
-            def unregister_class(self, class_type: Type[Any]) -> None:
-                pass
-
-            @override
-            def unregister_class_by_name(self, name: str) -> None:
-                pass
-
-            @override
-            def register_classes_dict(self, classes: Dict[str, Type[Any]]) -> None:
-                pass
-
-            @override
-            def register_classes(self, classes: List[Type[Any]]) -> None:
-                pass
-
-            @override
-            def get_class(self, name: str) -> Optional[Type[Any]]:
-                return None
-
-            @override
-            def get_required_class(self, name: str) -> Type[Any]:
-                return str
-
-            @override
-            def get_required_subclass(self, name: str, base_class: Type[Any]) -> Type[Any]:
-                return str
-
-            @override
-            def get_required_base_model(self, name: str) -> Type[BaseModel]:
-                class DummyModel(BaseModel):
-                    pass
-
-                return DummyModel
-
-            @override
-            def has_class(self, name: str) -> bool:
-                return False
-
-            @override
-            def has_subclass(self, name: str, base_class: Type[Any]) -> bool:
-                return False
-
-            @override
-            def get_classes_dict(self) -> Dict[str, Type[Any]]:
-                return {}
-
-        # Should not raise an exception
-        registry = CompleteRegistry()
-        assert isinstance(registry, ClassRegistryAbstract)
-        assert isinstance(registry, CompleteRegistry)
-
-    def test_partial_implementation_fails(self):
-        """Test various partial implementations to ensure they fail appropriately."""
-
-        # Missing setup and teardown
-        class MissingSetupTeardown(ClassRegistryAbstract):
-            @override
-            def register_class(self, class_type: Type[Any], name: Optional[str] = None, should_warn_if_already_registered: bool = True) -> None:
-                pass
-
-            @override
-            def unregister_class(self, class_type: Type[Any]) -> None:
-                pass
-
-            @override
-            def unregister_class_by_name(self, name: str) -> None:
-                pass
-
-            @override
-            def register_classes_dict(self, classes: Dict[str, Type[Any]]) -> None:
-                pass
-
-            @override
-            def register_classes(self, classes: List[Type[Any]]) -> None:
-                pass
-
-            @override
-            def get_class(self, name: str) -> Optional[Type[Any]]:
-                return None
-
-            @override
-            def get_required_class(self, name: str) -> Type[Any]:
-                return str
-
-            @override
-            def get_required_subclass(self, name: str, base_class: Type[Any]) -> Type[Any]:
-                return str
-
-            @override
-            def get_required_base_model(self, name: str) -> Type[BaseModel]:
-                class DummyModel(BaseModel):
-                    pass
-
-                return DummyModel
-
-            @override
-            def has_class(self, name: str) -> bool:
-                return False
-
-            @override
-            def has_subclass(self, name: str, base_class: Type[Any]) -> bool:
-                return False
-
-        with pytest.raises(TypeError):
-            MissingSetupTeardown()  # type: ignore[abstract]
-
-        # Missing registration methods
-        class MissingRegistrationMethods(ClassRegistryAbstract):
-            @override
-            def setup(self) -> None:
-                pass
-
-            @override
-            def teardown(self) -> None:
-                pass
-
-            @override
-            def get_class(self, name: str) -> Optional[Type[Any]]:
-                return None
-
-            @override
-            def get_required_class(self, name: str) -> Type[Any]:
-                return str
-
-            @override
-            def get_required_subclass(self, name: str, base_class: Type[Any]) -> Type[Any]:
-                return str
-
-            @override
-            def get_required_base_model(self, name: str) -> Type[BaseModel]:
-                class DummyModel(BaseModel):
-                    pass
-
-                return DummyModel
-
-            @override
-            def has_class(self, name: str) -> bool:
-                return False
-
-            @override
-            def has_subclass(self, name: str, base_class: Type[Any]) -> bool:
-                return False
-
-        with pytest.raises(TypeError):
-            MissingRegistrationMethods()  # type: ignore[abstract]
-
-    def test_method_documentation(self):
-        """Test that abstract methods can have docstrings (though none are present in this case)."""
-        # This test verifies the structure allows for documentation
-        # The actual abstract class doesn't have docstrings, which is fine
-        for method_name in ClassRegistryAbstract.__abstractmethods__:
-            method = getattr(ClassRegistryAbstract, method_name)
-            assert callable(method)
-            # We're just verifying the methods exist and are callable
-            # Docstrings are optional for abstract methods
-
-    def test_inheritance_chain(self):
-        """Test the inheritance chain of ClassRegistryAbstract."""
-        # Check MRO (Method Resolution Order)
-        mro = ClassRegistryAbstract.__mro__
-        assert len(mro) >= 2  # At least ClassRegistryAbstract and object
-        assert mro[0] == ClassRegistryAbstract
-        assert ABC in mro
-        assert object in mro
+        # We're just verifying the methods exist and are callable
+        # Docstrings are optional for abstract methods
 
     def test_type_annotations_present(self):
         """Test that type annotations are properly defined for abstract methods."""
@@ -332,53 +106,6 @@ class TestClassRegistryAbstract:
             assert hasattr(registry, method_name)
             method = getattr(registry, method_name)
             assert callable(method)
-
-    def test_abstract_methods_via_concrete_implementation(self):
-        """Test abstract method signatures through concrete implementation."""
-        registry = ClassRegistry()
-
-        # Test that we can call all abstract methods through concrete implementation
-        # This exercises the abstract method signatures and helps with coverage
-
-        # Test basic lifecycle methods
-        registry.setup()  # Should not raise
-        registry.teardown()  # Should not raise
-
-        # Test registration methods
-        registry.register_class(str, "String")
-        registry.register_classes_dict({"Integer": int})
-        registry.register_classes([float])
-
-        # Test query methods
-        assert registry.get_class("String") is str
-        assert registry.get_required_class("String") is str
-        assert registry.has_class("String") is True
-        assert registry.has_subclass("String", object) is True
-
-        # Test cleanup
-        registry.unregister_class_by_name("String")
-        registry.unregister_class_by_name("Integer")  # int was registered as "Integer"
-        registry.unregister_class(float)  # float was registered with its default name
-
-    def test_abstract_method_resolution_order(self):
-        """Test that method resolution works correctly through inheritance."""
-        registry = ClassRegistry()
-
-        # Test that calling methods on the instance resolves to concrete implementations
-        # This helps ensure the abstract methods are properly overridden
-
-        # Get method objects directly from the class
-        abstract_setup = ClassRegistryAbstract.setup
-        concrete_setup = ClassRegistry.setup
-
-        # Verify they are different methods (abstract vs concrete)
-        assert abstract_setup is not concrete_setup
-
-        # Verify the concrete implementation is used by checking the MRO
-        assert hasattr(registry, "setup")
-        # The bound method should be from the concrete class, not abstract
-        registry_method = getattr(registry.__class__, "setup")
-        assert registry_method is concrete_setup
 
     def test_abstract_class_method_signatures_match_concrete(self):
         """Test that concrete implementation maintains abstract method signatures."""

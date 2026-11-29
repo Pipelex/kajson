@@ -190,16 +190,6 @@ class TestDatetimeTimezoneRoundtrip:
         assert restored == original
         assert isinstance(restored, datetime.timedelta)
 
-    def test_roundtrip_timezone(self) -> None:
-        """Test round-trip serialization of ZoneInfo timezone objects."""
-        original = ZoneInfo("UTC")
-
-        json_str = kajson.dumps(original)
-        restored = kajson.loads(json_str)
-
-        assert restored == original
-        assert isinstance(restored, ZoneInfo)
-
     @pytest.mark.parametrize("timezone_name", ["UTC", "America/New_York", "Europe/London", "Asia/Tokyo", "Australia/Sydney"])
     def test_roundtrip_various_timezones(self, timezone_name: str) -> None:
         """Test round-trip serialization of various timezone objects."""

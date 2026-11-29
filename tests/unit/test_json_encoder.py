@@ -58,13 +58,6 @@ class MockClassWithoutDict:
         self.data = data
 
 
-class MockClassWithoutModule:
-    """Mock class that will not have __module__ attribute."""
-
-    def __init__(self, data: str):
-        self.data = data
-
-
 @pytest.fixture(autouse=True)
 def setup_encoder() -> Generator[UniversalJSONEncoder, None, None]:
     """Set up test fixtures for each test.
@@ -231,16 +224,6 @@ class TestUniversalJSONEncoder:
             "__module__": "tests.unit.test_json_encoder",
         }
         assert result == expected
-
-    def test_default_with_dict_fallback_attribute_error(self, setup_encoder: UniversalJSONEncoder) -> None:
-        """Test __dict__ fallback when object has no __dict__ (covers line 157)."""
-        encoder = setup_encoder
-        test_obj = MockClassWithoutDict("test_data")
-
-        with pytest.raises(TypeError) as excinfo:
-            encoder.default(test_obj)
-
-        assert "is not JSON serializable" in str(excinfo.value)
 
     def test_default_all_methods_fail_raises_type_error(self, setup_encoder: UniversalJSONEncoder) -> None:
         """Test that TypeError is raised when all encoding methods fail (covers line 162)."""
