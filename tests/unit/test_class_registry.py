@@ -44,21 +44,29 @@ class TestClassRegistry:
         assert registry.has_class("Integer")
         assert registry.get_class("Integer") is int
 
-    def test_register_class_duplicate_warning(self, mocker: MockerFixture):
-        """Test duplicate class registration with warning."""
+    @pytest.mark.parametrize(
+        "name, expected_key",
+        [
+            (None, "str"),
+            ("String", "String"),
+        ],
+    )
+    def test_register_class_duplicate_warning(self, mocker: MockerFixture, name: str | None, expected_key: str):
+        """A second registration logs the key it collides on; with the warning turned off it logs nothing."""
         registry = ClassRegistry()
         mock_logger = mocker.MagicMock()
         registry.set_logger(mock_logger)
 
-        # First registration
-        registry.register_class(str)
+        registry.register_class(str, name)
+        mock_logger.debug.assert_called_once_with(f"Registered new single class '{expected_key}' in registry")
 
-        # Second registration should warn
-        registry.register_class(str, should_warn_if_already_registered=True)
-        mock_logger.debug.assert_called_with("Class 'None' already exists in registry")
+        registry.register_class(str, name, should_warn_if_already_registered=True)
+        mock_logger.debug.assert_called_with(f"Class '{expected_key}' already exists in registry")
+        assert mock_logger.debug.call_count == 2
 
-        # Third registration without warning
-        registry.register_class(str, should_warn_if_already_registered=False)
+        registry.register_class(str, name, should_warn_if_already_registered=False)
+        assert mock_logger.debug.call_count == 2
+        assert registry.get_class(expected_key) is str
 
     def test_unregister_class(self):
         """Test class unregistration."""
