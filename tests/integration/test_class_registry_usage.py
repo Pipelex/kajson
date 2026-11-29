@@ -69,7 +69,7 @@ class TestClassRegistryUsage:
         with pytest.raises(KajsonDecoderError) as excinfo:
             kajson.loads(json_str)
 
-        assert "Error while trying to import module" in str(excinfo.value)
+        assert "Error while trying to import module 'test.fake.module'" in str(excinfo.value)
         print(f"✅ Without registry registration, deserialization fails as expected: {excinfo.value}")
 
         # Now register the class in the registry
@@ -156,39 +156,6 @@ class TestClassRegistryUsage:
             assert isinstance(restored_message, NetworkMessage)
 
             print("✅ Successfully deserialized complex model via class registry!")
-        finally:
-            # Clean up
-            registry.teardown()
-
-    def test_registry_vs_module_import_precedence(self):
-        """Test that class registry is checked before attempting module import."""
-
-        # Create a class with a fake module name that doesn't exist
-        class SpecialModel(BaseModel):
-            value: str
-
-        # Manually set the module to something that doesn't exist
-        SpecialModel.__module__ = "test.fake.module"
-
-        instance = SpecialModel(value="test")
-        json_str = kajson.dumps(instance)
-
-        # Without registry, this should fail with import error
-        with pytest.raises(KajsonDecoderError) as excinfo:
-            kajson.loads(json_str)
-        assert "Error while trying to import module 'test.fake.module'" in str(excinfo.value)
-
-        # Register in class registry
-        registry = KajsonManager.get_class_registry()
-        registry.register_class(SpecialModel)
-
-        try:
-            # Now it should work via registry (bypassing the non-existent module)
-            restored = kajson.loads(json_str)
-            assert restored.value == "test"
-            assert isinstance(restored, SpecialModel)
-
-            print("✅ Class registry takes precedence over module import!")
         finally:
             # Clean up
             registry.teardown()

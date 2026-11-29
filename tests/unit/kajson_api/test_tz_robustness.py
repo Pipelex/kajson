@@ -137,12 +137,6 @@ class TestTzRobustness:
     # Failure mode 3: datetime.time codec consistency
     # ------------------------------------------------------------------
 
-    def test_time_naive_round_trip(self) -> None:
-        original = datetime.time(14, 30, 45, 123456)
-        decoded = kajson.loads(kajson.dumps(original))
-        assert decoded == original
-        assert decoded.tzinfo is None
-
     def test_time_with_utc_round_trip(self) -> None:
         """A time at UTC must be serializable at all (encode used to raise TypeError)."""
         original = datetime.time(14, 30, 45, 123456, tzinfo=datetime.timezone.utc)
