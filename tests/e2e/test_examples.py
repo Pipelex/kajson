@@ -1,54 +1,32 @@
+# SPDX-FileCopyrightText: © 2025-2026 Evotis S.A.S.
+# SPDX-License-Identifier: Apache-2.0
+
+import runpy
+from pathlib import Path
+
+import pytest
+from pytest_mock import MockerFixture
+
+from kajson.json_decoder import UniversalJSONDecoder
+from kajson.json_encoder import UniversalJSONEncoder
+
+EXAMPLES_DIR = Path(__file__).resolve().parents[2] / "examples"
+EXAMPLE_MODULE_NAMES = sorted(path.stem for path in EXAMPLES_DIR.glob("ex_*.py"))
+
+
 class TestExamples:
-    def test_01_basic_pydantic_serialization(self):
-        import examples.ex_01_basic_pydantic_serialization  # noqa: F401
+    def test_examples_are_found(self):
+        """The glob finds the examples, so a moved or emptied examples directory cannot pass silently."""
+        assert EXAMPLE_MODULE_NAMES, f"no example found in {EXAMPLES_DIR}"
 
-    def test_02_nested_models_mixed_types(self):
-        import examples.ex_02_nested_models_mixed_types  # noqa: F401
+    @pytest.mark.parametrize("module_name", EXAMPLE_MODULE_NAMES)
+    def test_example_main_runs(self, mocker: MockerFixture, module_name: str):
+        """Each example runs as `python -m examples.<name>` would run it, so a broken README example fails the suite.
 
-    def test_03_custom_classes_json_hooks(self):
-        import examples.ex_03_custom_classes_json_hooks  # noqa: F401
-
-    def test_04_registering_custom_encoders(self):
-        import examples.ex_04_registering_custom_encoders  # noqa: F401
-
-    def test_05_mixed_types_lists(self):
-        import examples.ex_05_mixed_types_lists  # noqa: F401
-
-    def test_06_error_handling_validation(self):
-        import examples.ex_06_error_handling_validation  # noqa: F401
-
-    def test_07_drop_in_replacement(self):
-        import examples.ex_07_drop_in_replacement  # noqa: F401
-
-    def test_08_readme_basic_usage(self):
-        import examples.ex_08_readme_basic_usage  # noqa: F401
-
-    def test_09_readme_complex_nested(self):
-        import examples.ex_09_readme_complex_nested  # noqa: F401
-
-    def test_10_readme_custom_registration(self):
-        import examples.ex_10_readme_custom_registration  # noqa: F401
-
-    def test_11_readme_custom_hooks(self):
-        import examples.ex_11_readme_custom_hooks  # noqa: F401
-
-    def test_12_readme_mixed_types(self):
-        import examples.ex_12_readme_mixed_types  # noqa: F401
-
-    def test_13_readme_error_handling(self):
-        import examples.ex_13_readme_error_handling  # noqa: F401
-
-    def test_14_dynamic_class_registry(self):
-        import examples.ex_14_dynamic_class_registry  # noqa: F401
-
-    def test_15_pydantic_subclass_polymorphism(self):
-        """Test that Pydantic subclass polymorphism works correctly."""
-        import examples.ex_15_pydantic_subclass_polymorphism  # noqa: F401
-
-    def test_16_generic_models(self):
-        """Test that generic Pydantic models work correctly."""
-        import examples.ex_16_generic_models  # noqa: F401
-
-    def test_17_polymorphism_with_enums(self):
-        """Test that polymorphism with enums works correctly."""
-        import examples.ex_17_polymorphism_with_enums  # noqa: F401
+        Running it as `__main__` calls its `main()` through its own guard and keeps the payloads that name
+        `__main__` pointing at the example's classes. Some examples register codecs on the class-level
+        registries; restoring them after each run keeps those registrations from reaching later tests.
+        """
+        mocker.patch.dict(UniversalJSONEncoder._encoders)  # pyright: ignore[reportPrivateUsage]
+        mocker.patch.dict(UniversalJSONDecoder._decoders)  # pyright: ignore[reportPrivateUsage]
+        runpy.run_module(f"examples.{module_name}", run_name="__main__", alter_sys=True)
