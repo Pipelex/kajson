@@ -43,12 +43,15 @@ class TestKajsonStringSerDe:
     """Collection of kajson round-trip integration tests using JSON strings."""
 
     # ---------------------------------------------------------------------
-    # Pydantic models ------------------------------------------------------
+    # Pydantic models, arbitrary objects and mixed lists --------------------
     # ---------------------------------------------------------------------
 
-    @pytest.mark.parametrize("test_obj", SerDeTestCases.PYDANTIC_EXAMPLES)
-    def test_roundtrip_pydantic_examples(self, test_obj: Any) -> None:
-        """Round-trip a set of representative Pydantic examples."""
+    @pytest.mark.parametrize(
+        "test_obj",
+        [*SerDeTestCases.PYDANTIC_EXAMPLES, *SerDeTestCases.ARBITRARY_TYPES, *SerDeTestCases.LISTS],
+    )
+    def test_roundtrip_objects(self, test_obj: Any) -> None:
+        """Round-trip Pydantic examples, arbitrary objects implementing the hooks, and lists mixing them."""
         serialized = kajson.dumps(test_obj, indent=4)
         logging.info("Serialized JSON: %s", serialized)
 
@@ -93,34 +96,6 @@ class TestKajsonStringSerDe:
             _ = kajson.loads(obj_pydantic_tricky_types_json_str4_with_validation_error)
         expected_substring = "Could not instantiate pydantic BaseModel '<class 'tests.test_data.Number'>' using kwargs: 1 validation error for Number"
         assert expected_substring in str(excinfo.value)
-
-    # ------------------------------------------------------------------
-    # Arbitrary objects --------------------------------------------------
-    # ------------------------------------------------------------------
-
-    @pytest.mark.parametrize("test_obj", SerDeTestCases.ARBITRARY_TYPES)
-    def test_roundtrip_arbitrary_types(self, test_obj: Any) -> None:
-        """Round-trip arbitrary (non-pydantic) objects implementing hooks."""
-        serialized = kajson.dumps(test_obj, indent=4)
-        logging.info("Serialized JSON: %s", serialized)
-
-        deserialized = kajson.loads(serialized)
-        logging.info("Deserialized object (%s): %s", type(deserialized).__name__, deserialized)
-        assert test_obj == deserialized
-
-    # ------------------------------------------------------------------
-    # Lists of mixed objects --------------------------------------------
-    # ------------------------------------------------------------------
-
-    @pytest.mark.parametrize("test_obj", SerDeTestCases.LISTS)
-    def test_roundtrip_mixed_lists(self, test_obj: Any) -> None:
-        """Round-trip lists containing heterogeneous serialisable objects."""
-        serialized = kajson.dumps(test_obj, indent=4)
-        logging.info("Serialized JSON: %s", serialized)
-
-        deserialized = kajson.loads(serialized)
-        logging.info("Deserialized object (%s): %s", type(deserialized).__name__, deserialized)
-        assert test_obj == deserialized
 
 
 class TestDatetimeTimezoneRoundtrip:

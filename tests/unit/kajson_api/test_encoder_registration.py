@@ -2,65 +2,41 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import datetime
+from typing import Any, Callable
+
+import pytest
 
 from kajson import kajson
+from kajson.json_decoder import UniversalJSONDecoder
+from kajson.json_encoder import UniversalJSONEncoder
 
 
 class TestEncoderRegistration:
-    """Test that encoders are properly registered."""
+    """kajson registers its default codecs for the datetime types on import."""
 
-    def test_date_encoder_registered(self) -> None:
-        """Test that date encoder is registered with UniversalJSONEncoder."""
-        from kajson.json_encoder import UniversalJSONEncoder
+    @pytest.mark.parametrize(
+        "the_type, encoder_func",
+        [
+            (datetime.date, kajson.json_encode_date),
+            (datetime.datetime, kajson.json_encode_datetime),
+            (datetime.time, kajson.json_encode_time),
+            (datetime.timedelta, kajson.json_encode_timedelta),
+        ],
+    )
+    def test_default_encoder_registered(self, the_type: type[Any], encoder_func: Callable[[Any], dict[str, Any]]) -> None:
+        """Each datetime type has kajson's own encoder registered with UniversalJSONEncoder."""
+        assert UniversalJSONEncoder.is_encoder_registered(the_type)
+        assert UniversalJSONEncoder.get_registered_encoder(the_type) is encoder_func
 
-        assert UniversalJSONEncoder.is_encoder_registered(datetime.date)
-        encoder_func = UniversalJSONEncoder.get_registered_encoder(datetime.date)
-        assert encoder_func is kajson.json_encode_date
-
-    def test_datetime_encoder_registered(self) -> None:
-        """Test that datetime encoder is registered with UniversalJSONEncoder."""
-        from kajson.json_encoder import UniversalJSONEncoder
-
-        assert UniversalJSONEncoder.is_encoder_registered(datetime.datetime)
-        encoder_func = UniversalJSONEncoder.get_registered_encoder(datetime.datetime)
-        assert encoder_func is kajson.json_encode_datetime
-
-    def test_time_encoder_registered(self) -> None:
-        """Test that time encoder is registered with UniversalJSONEncoder."""
-        from kajson.json_encoder import UniversalJSONEncoder
-
-        assert UniversalJSONEncoder.is_encoder_registered(datetime.time)
-        encoder_func = UniversalJSONEncoder.get_registered_encoder(datetime.time)
-        assert encoder_func is kajson.json_encode_time
-
-    def test_timedelta_encoder_registered(self) -> None:
-        """Test that timedelta encoder is registered with UniversalJSONEncoder."""
-        from kajson.json_encoder import UniversalJSONEncoder
-
-        assert UniversalJSONEncoder.is_encoder_registered(datetime.timedelta)
-        encoder_func = UniversalJSONEncoder.get_registered_encoder(datetime.timedelta)
-        assert encoder_func is kajson.json_encode_timedelta
-
-    def test_date_decoder_registered(self) -> None:
-        """Test that date decoder is registered with UniversalJSONDecoder."""
-        from kajson.json_decoder import UniversalJSONDecoder
-
-        assert UniversalJSONDecoder.is_decoder_registered(datetime.date)
-        decoder_func = UniversalJSONDecoder.get_registered_decoder(datetime.date)
-        assert decoder_func is kajson.json_decode_date
-
-    def test_datetime_decoder_registered(self) -> None:
-        """Test that datetime decoder is registered with UniversalJSONDecoder."""
-        from kajson.json_decoder import UniversalJSONDecoder
-
-        assert UniversalJSONDecoder.is_decoder_registered(datetime.datetime)
-        decoder_func = UniversalJSONDecoder.get_registered_decoder(datetime.datetime)
-        assert decoder_func is kajson.json_decode_datetime
-
-    def test_time_decoder_registered(self) -> None:
-        """Test that time decoder is registered with UniversalJSONDecoder."""
-        from kajson.json_decoder import UniversalJSONDecoder
-
-        assert UniversalJSONDecoder.is_decoder_registered(datetime.time)
-        decoder_func = UniversalJSONDecoder.get_registered_decoder(datetime.time)
-        assert decoder_func is kajson.json_decode_time
+    @pytest.mark.parametrize(
+        "the_type, decoder_func",
+        [
+            (datetime.date, kajson.json_decode_date),
+            (datetime.datetime, kajson.json_decode_datetime),
+            (datetime.time, kajson.json_decode_time),
+        ],
+    )
+    def test_default_decoder_registered(self, the_type: type[Any], decoder_func: Callable[[dict[str, Any]], Any]) -> None:
+        """Each datetime type has kajson's own decoder registered with UniversalJSONDecoder."""
+        assert UniversalJSONDecoder.is_decoder_registered(the_type)
+        assert UniversalJSONDecoder.get_registered_decoder(the_type) is decoder_func
