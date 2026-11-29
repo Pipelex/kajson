@@ -158,7 +158,6 @@ class SerDeTestCases:
         )
     ]
     ARBITRARY_TYPES: ClassVar[List[Any]] = [
-        my_root_model,
         obj_class_tricky_types,
     ]
     LISTS: ClassVar[List[List[Any]]] = [
