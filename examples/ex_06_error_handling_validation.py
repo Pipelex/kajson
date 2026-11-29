@@ -6,7 +6,7 @@ This example shows how Kajson handles validation errors when deserializing
 JSON data that doesn't meet Pydantic model constraints.
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from kajson import kajson, kajson_manager
 
@@ -44,13 +44,16 @@ def main():
     print(f"Invalid JSON: {invalid_json.strip()}")
 
     try:
-        kajson.loads(invalid_json)
-        print("❌ This should not happen - validation should fail!")
-    except kajson.KajsonDecoderError:
+        product = kajson.loads(invalid_json)
+    except kajson.KajsonDecoderError as exc:
+        # kajson wraps the pydantic ValidationError, which names the field that failed
+        assert isinstance(exc.__cause__, ValidationError), f"expected a validation failure, got: {exc}"
         print("✅ Validation failed as expected!")
         print("   Kajson properly caught the Pydantic validation error:")
         print("   → Price must be greater than 0 (got -10)")
         print("   This ensures data integrity when deserializing!")
+    else:
+        raise AssertionError(f"Invalid data was accepted: {product}")
 
 
 if __name__ == "__main__":
