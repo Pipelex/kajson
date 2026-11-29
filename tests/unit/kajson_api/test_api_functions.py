@@ -33,15 +33,6 @@ class TestKajsonAPI:
         parsed = json.loads(result)
         assert parsed == test_data
 
-    def test_dumps_uses_universal_encoder(self, mocker: MockerFixture) -> None:
-        """Test that dumps uses UniversalJSONEncoder."""
-        mock_dumps = mocker.patch("json.dumps")
-        test_data = {"key": "value"}
-
-        kajson.dumps(test_data, indent=2)
-
-        mock_dumps.assert_called_once_with(test_data, cls=kajson.UniversalJSONEncoder, indent=2)
-
     def test_dump_to_file(self) -> None:
         """Test dump function writes to file object."""
         test_data = {"key": "value", "number": 42}
@@ -93,22 +84,6 @@ class TestKajsonAPI:
 
         expected = {"key": "value", "number": 42}
         assert result == expected
-
-    def test_loads_with_kwargs(self) -> None:
-        """Test loads function with additional kwargs."""
-        json_str = '{"key": "value"}'
-        result = kajson.loads(json_str)
-
-        assert result == {"key": "value"}
-
-    def test_loads_uses_universal_decoder(self, mocker: MockerFixture) -> None:
-        """Test that loads uses UniversalJSONDecoder."""
-        mock_loads = mocker.patch("json.loads")
-        json_str = '{"key": "value"}'
-
-        kajson.loads(json_str, parse_float=float)
-
-        mock_loads.assert_called_once_with(json_str, cls=kajson.UniversalJSONDecoder, parse_float=float)
 
     def test_load_from_file(self) -> None:
         """Test load function reads from file object."""

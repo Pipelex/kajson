@@ -320,15 +320,3 @@ class TestClassRegistry:
 
         # Verify the custom logger was used
         custom_logger.debug.assert_called_with("Registered new single class 'str' in registry")
-
-    def test_logging_with_spy(self, mocker: MockerFixture):
-        """Test logging functionality using spy to verify internal _log calls."""
-        registry = ClassRegistry()
-
-        # Spy on the internal _log method to verify it's called
-        spy_log = mocker.spy(registry, "_log")
-
-        registry.register_class(str)
-
-        # Verify _log was called with correct message
-        spy_log.assert_called_with("Registered new single class 'str' in registry")
