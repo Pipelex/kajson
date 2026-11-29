@@ -3,24 +3,17 @@
 
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from kajson import kajson
 
 
 class TestTimezoneEncoder:
     """Test cases for timezone encoding functions."""
 
-    def test_json_encode_timezone(self) -> None:
-        """Test json_encode_timezone function (covers line 95)."""
-        timezone = ZoneInfo("America/New_York")
-        result = kajson.json_encode_timezone(timezone)
+    @pytest.mark.parametrize("zone_name", ["America/New_York", "UTC"])
+    def test_json_encode_timezone(self, zone_name: str) -> None:
+        """json_encode_timezone writes the zone's IANA key."""
+        result = kajson.json_encode_timezone(ZoneInfo(zone_name))
 
-        expected = {"zone": "America/New_York"}
-        assert result == expected
-
-    def test_json_encode_timezone_utc(self) -> None:
-        """Test json_encode_timezone with UTC timezone."""
-        timezone = ZoneInfo("UTC")
-        result = kajson.json_encode_timezone(timezone)
-
-        expected = {"zone": "UTC"}
-        assert result == expected
+        assert result == {"zone": zone_name}
