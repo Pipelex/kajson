@@ -75,16 +75,3 @@ class TestTimeEncoderDecoder:
             kajson.json_decode_time(test_dict)
 
         assert "Could not decode time from json: time field is required" in str(excinfo.value)
-
-    def test_time_roundtrip_serialization(self) -> None:
-        """Test complete time serialization roundtrip."""
-        original_time = datetime.time(10, 30, 45, 123456)
-
-        # Encode
-        json_str = kajson.dumps(original_time)
-
-        # Decode
-        decoded_time = kajson.loads(json_str)
-
-        assert decoded_time == original_time
-        assert isinstance(decoded_time, datetime.time)

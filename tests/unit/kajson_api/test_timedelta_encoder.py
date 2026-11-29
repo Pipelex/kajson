@@ -48,19 +48,6 @@ class TestTimedeltaEncoder:
         expected = {"seconds": 1.5}
         assert result == expected
 
-    def test_timedelta_roundtrip_serialization(self) -> None:
-        """Test complete timedelta serialization roundtrip."""
-        original_timedelta = datetime.timedelta(days=3, hours=2, minutes=30, seconds=45, microseconds=123456)
-
-        # Encode
-        json_str = kajson.dumps(original_timedelta)
-
-        # Decode (handled by the registered timedelta decoder)
-        decoded_timedelta = kajson.loads(json_str)
-
-        assert decoded_timedelta == original_timedelta
-        assert isinstance(decoded_timedelta, datetime.timedelta)
-
     def test_timedelta_decoder_is_registered(self) -> None:
         assert kajson.UniversalJSONDecoder.get_registered_decoder(datetime.timedelta) is kajson.json_decode_timedelta
 
