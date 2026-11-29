@@ -1,8 +1,9 @@
 """Unit tests for enum serialization and deserialization."""
 
-from enum import Enum, IntEnum, auto
+from enum import Enum, IntEnum, IntFlag, auto
 
 import pytest
+from pydantic import BaseModel
 
 from kajson import kajson
 from kajson.json_decoder import UniversalJSONDecoder
@@ -22,6 +23,28 @@ class IntegerEnum(IntEnum):
     FIRST = 1
     SECOND = 2
     THIRD = 3
+
+
+class StringEnum(str, Enum):
+    """String-valued enum, the shape StrEnum has from Python 3.11, for testing."""
+
+    ALPHA = "alpha"
+    BETA = "beta"
+
+
+class IntegerFlag(IntFlag):
+    """Integer flag for testing."""
+
+    READ = 1
+    WRITE = 2
+
+
+class ModelWithValueEnums(BaseModel):
+    """A model whose fields are typed with enums that encode as plain values."""
+
+    level: IntegerEnum
+    tag: StringEnum
+    flags: IntegerFlag
 
 
 class AutoEnum(Enum):
@@ -60,17 +83,35 @@ class TestEnumSerialization:
         assert '"__class__": "SimpleEnum"' in json_str
         assert '"__module__": "tests.unit.test_enum_serialization"' in json_str
 
-    def test_integer_enum_serialization(self):
-        """Test serialization of integer enum."""
-        enum_value = IntegerEnum.SECOND
+    @pytest.mark.parametrize(
+        "member, expected_json, expected_value",
+        [
+            (IntegerEnum.SECOND, "2", 2),
+            (StringEnum.ALPHA, '"alpha"', "alpha"),
+            (IntegerFlag.READ | IntegerFlag.WRITE, "3", 3),
+        ],
+    )
+    def test_int_and_str_enum_members_encode_as_plain_values(self, member: Enum, expected_json: str, expected_value: object):
+        """An IntEnum, IntFlag or str-valued enum member is written as its plain value, with no class marker, so it decodes as that value."""
+        json_str = kajson.dumps(member)
+        assert json_str == expected_json
 
-        # Serialize
-        json_str = kajson.dumps(enum_value)
+        decoded = kajson.loads(json_str)
+        assert decoded == expected_value
+        assert type(decoded) is type(expected_value)
 
-        # IntEnum inherits from int, so it may serialize as plain integer
-        # But roundtrip should still work - we'll test that separately
-        # For now, just check it serializes to something reasonable
-        assert json_str is not None
+    def test_int_and_str_enum_fields_of_a_pydantic_model_round_trip_as_members(self):
+        """A field typed with the enum gets its member back: pydantic validates the plain value into it."""
+        original = ModelWithValueEnums(level=IntegerEnum.THIRD, tag=StringEnum.BETA, flags=IntegerFlag.WRITE)
+
+        json_str = kajson.dumps(original)
+        assert '"level": 3' in json_str
+        restored = kajson.loads(json_str)
+
+        assert restored == original
+        assert type(restored.level) is IntegerEnum
+        assert type(restored.tag) is StringEnum
+        assert type(restored.flags) is IntegerFlag
 
     def test_auto_enum_serialization(self):
         """Test serialization of auto-generated enum."""

@@ -23,3 +23,9 @@ Two malformed payloads produce correctly-wrapped but poorly-worded errors: a bar
 ## A `time` with a named zone requires a timezone database to decode
 
 A `datetime.time` carrying a named zone (`ZoneInfo`) has no defined UTC offset without a date, so its payload carries only the zone name — there is no offset to fall back on. Decoding it therefore requires a timezone database. This is a structural property of bare times, not a bug; in practice it always works because kajson depends on `tzdata`. See the [encoder reference](../api/encoder.md) for details on the wire format.
+
+## `IntEnum`, `IntFlag` and `StrEnum` members come back as plain values
+
+A plain `Enum` member is written with a class marker and decodes as that member. A member of an enum that is also an `int` or a `str`, such as an `IntEnum`, an `IntFlag`, a `StrEnum` or a `class Color(str, Enum)`, is written as its bare value instead: `kajson.dumps(Priority.HIGH)` gives `3`, and `kajson.loads("3")` gives the int `3`, not the member. Where such a member sits in a field typed with its enum, as in a pydantic model or a pydantic dataclass, validation turns the value back into the member, so the round trip of the model is exact; it is only the member on its own, or inside an untyped container such as a plain `list` or `dict`, that comes back as its value.
+
+**Why we don't plan to change it:** Python's `json` encoder writes every `int` and `str` subclass natively and never offers it to kajson, so giving these members a marker would mean walking every value of every payload in Python before encoding, a cost paid by all callers for the benefit of a few. Writing the bare value also keeps these members readable by any JSON consumer, which is usually why an enum was made an `int` or a `str` in the first place. To keep the member, type the field that holds it, or use a plain `Enum`.
