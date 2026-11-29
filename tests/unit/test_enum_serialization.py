@@ -1,6 +1,7 @@
 """Unit tests for enum serialization and deserialization."""
 
 from enum import Enum, IntEnum, IntFlag, auto
+from typing import Annotated
 
 import pytest
 from pydantic import BaseModel, ConfigDict, Field
@@ -57,11 +58,12 @@ class StrictModelWithIntEnum(BaseModel):
 
 
 class StrictModelWithLaxIntEnumField(BaseModel):
-    """A strict model whose IntEnum field opts out of strictness, so the bare value validates into the member."""
+    """A strict model whose IntEnum field and list items opt out of strictness, so the bare values validate into members."""
 
     model_config = ConfigDict(strict=True)
 
     level: IntegerEnum = Field(strict=False)
+    levels: list[Annotated[IntegerEnum, Field(strict=False)]]
 
 
 class AutoEnum(Enum):
@@ -138,13 +140,14 @@ class TestEnumSerialization:
             kajson.loads(json_str)
 
     def test_strict_model_round_trips_an_int_enum_field_declared_lax(self):
-        """Field(strict=False) on the enum field lets a strict model get its member back."""
-        original = StrictModelWithLaxIntEnumField(level=IntegerEnum.SECOND)
+        """Field(strict=False) on the enum, as a field or as a list's items, lets a strict model get its members back."""
+        original = StrictModelWithLaxIntEnumField(level=IntegerEnum.SECOND, levels=[IntegerEnum.FIRST, IntegerEnum.THIRD])
 
         restored = kajson.loads(kajson.dumps(original))
 
         assert restored == original
         assert type(restored.level) is IntegerEnum
+        assert [type(level) for level in restored.levels] == [IntegerEnum, IntegerEnum]
 
     def test_auto_enum_serialization(self):
         """Test serialization of auto-generated enum."""
