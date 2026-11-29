@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- **Duplicate-registration log of `ClassRegistry`**: registering a class a second time under its default name now logs `Class '<name>' already exists in registry` with the class's name, where it logged `Class 'None' already exists in registry`.
+
 ## [v0.9.0] - 2026-11-20
 
 ### Added

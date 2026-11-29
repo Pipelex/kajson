@@ -50,7 +50,7 @@ class ClassRegistry(RootModel[ClassRegistryDict], ClassRegistryAbstract):
         key = name or class_type.__name__
         if key in self.root:
             if should_warn_if_already_registered:
-                self._log(f"Class '{name}' already exists in registry")
+                self._log(f"Class '{key}' already exists in registry")
         else:
             self._log(f"Registered new single class '{key}' in registry")
         self.root[key] = class_type
