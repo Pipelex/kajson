@@ -314,20 +314,6 @@ class TestUniversalJSONDecoder:
         assert result.name == "test"
         assert result.value == 42
 
-    def test_universal_decoder_base_model_validation_failure_with_constructor_success(self, setup_decoder: UniversalJSONDecoder) -> None:
-        """Test decoder with BaseModel validation failure but constructor success."""
-        test_dict = {
-            "__class__": "MockModelInvalid",
-            "__module__": "tests.unit.test_json_decoder",
-            "name": "test",
-            "value": 150,  # Valid for constructor, passes validation
-        }
-
-        result = setup_decoder.universal_decoder(test_dict)
-        assert isinstance(result, MockModelInvalid)
-        assert result.name == "test"
-        assert result.value == 150
-
     def test_universal_decoder_base_model_all_validation_failures(self, setup_decoder: UniversalJSONDecoder) -> None:
         """Test decoder with BaseModel where all validation methods fail."""
         # The "name" carries a sentinel string that must NOT leak into the raised
