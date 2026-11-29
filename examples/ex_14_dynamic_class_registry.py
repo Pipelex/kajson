@@ -88,11 +88,12 @@ def main():
     # Try to deserialize without registry - should fail
     print("\n❌ Attempting deserialization without class registry...")
     try:
-        kajson.loads(json_str)
-        print("   Unexpected: Deserialization succeeded!")
+        restored_without_registry = kajson.loads(json_str)
     except KajsonDecoderError as e:
         print(f"   Expected failure: {e}")
         print("   This happens because the class module 'remote.distributed.system' doesn't exist")
+    else:
+        raise AssertionError(f"Deserialization without the registry should fail, got: {restored_without_registry}")
 
     # Register the class in the registry
     print("\n🏛️  Registering class in kajson class registry...")
