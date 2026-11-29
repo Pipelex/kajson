@@ -3,9 +3,10 @@
 from enum import Enum, IntEnum, IntFlag, auto
 
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from kajson import kajson
+from kajson.exceptions import KajsonDecoderError
 from kajson.json_decoder import UniversalJSONDecoder
 
 
@@ -45,6 +46,22 @@ class ModelWithValueEnums(BaseModel):
     level: IntegerEnum
     tag: StringEnum
     flags: IntegerFlag
+
+
+class StrictModelWithIntEnum(BaseModel):
+    """A strict model, which refuses the bare value of an IntEnum field."""
+
+    model_config = ConfigDict(strict=True)
+
+    level: IntegerEnum
+
+
+class StrictModelWithLaxIntEnumField(BaseModel):
+    """A strict model whose IntEnum field opts out of strictness, so the bare value validates into the member."""
+
+    model_config = ConfigDict(strict=True)
+
+    level: IntegerEnum = Field(strict=False)
 
 
 class AutoEnum(Enum):
@@ -112,6 +129,22 @@ class TestEnumSerialization:
         assert type(restored.level) is IntegerEnum
         assert type(restored.tag) is StringEnum
         assert type(restored.flags) is IntegerFlag
+
+    def test_strict_model_refuses_the_bare_value_of_an_int_enum_field(self):
+        """A strict model rejects the plain int kajson writes for an IntEnum member."""
+        json_str = kajson.dumps(StrictModelWithIntEnum(level=IntegerEnum.SECOND))
+
+        with pytest.raises(KajsonDecoderError, match="Input should be an instance of IntegerEnum"):
+            kajson.loads(json_str)
+
+    def test_strict_model_round_trips_an_int_enum_field_declared_lax(self):
+        """Field(strict=False) on the enum field lets a strict model get its member back."""
+        original = StrictModelWithLaxIntEnumField(level=IntegerEnum.SECOND)
+
+        restored = kajson.loads(kajson.dumps(original))
+
+        assert restored == original
+        assert type(restored.level) is IntegerEnum
 
     def test_auto_enum_serialization(self):
         """Test serialization of auto-generated enum."""

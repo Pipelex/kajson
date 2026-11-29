@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Changed
-- **Documentation of int- and str-valued enums**: the Known Limitations page says that an `IntEnum`, `IntFlag` or `StrEnum` member is encoded as its bare value and decodes as that value, and that a field typed with the enum, as in a pydantic model, gets the member back.
+- **Documentation of value-typed enums**: the Known Limitations page says that an `IntEnum`, `IntFlag`, `StrEnum` or other `int`-, `str`- or `float`-valued enum member is encoded as its bare value and decodes as that value, that a field of a pydantic model or pydantic dataclass typed with the enum gets the member back, and that a strict model needs `Field(strict=False)` on that field.
 
 ## [v0.9.0] - 2026-11-20
 
