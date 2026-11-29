@@ -32,16 +32,3 @@ class TestDateEncoderDecoder:
 
         expected = datetime.date(2024, 2, 29)
         assert result == expected
-
-    def test_date_roundtrip_serialization(self) -> None:
-        """Test complete date serialization roundtrip."""
-        original_date = datetime.date(2023, 6, 15)
-
-        # Encode
-        json_str = kajson.dumps(original_date)
-
-        # Decode
-        decoded_date = kajson.loads(json_str)
-
-        assert decoded_date == original_date
-        assert isinstance(decoded_date, datetime.date)

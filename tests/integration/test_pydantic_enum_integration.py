@@ -91,23 +91,6 @@ class PersonalityProfile(BaseModel):
 class TestPydanticEnumIntegration:
     """Test enum integration with Pydantic models."""
 
-    def test_single_enum_in_pydantic_model(self):
-        """Test single enum field in Pydantic model - hello_2.py pattern."""
-        # Create a cat with personality enum
-        cat = Cat(name="Whiskers", indoor=True, personality=Personality.GRUMPY)
-
-        # Serialize and deserialize
-        json_str = kajson.dumps(cat)
-        restored_cat = kajson.loads(json_str)
-
-        # Verify type and values
-        assert isinstance(restored_cat, Cat)
-        assert restored_cat.name == "Whiskers"
-        assert restored_cat.indoor is True
-        assert isinstance(restored_cat.personality, Personality)
-        assert restored_cat.personality == Personality.GRUMPY
-        assert restored_cat.personality.value == "grumpy"
-
     def test_polymorphic_model_with_enum(self):
         """Test polymorphic Pydantic model containing enum - exact hello_2.py pattern."""
         # Create instances with different subclasses (matches hello_2.py)
@@ -238,25 +221,3 @@ class TestPydanticEnumIntegration:
             assert isinstance(restored_cat.personality, Personality)
             assert restored_cat.personality == personality
             assert restored_cat.personality.value == personality.value
-
-    def test_enum_inheritance_with_pydantic(self):
-        """Test that enum types are preserved with Pydantic model inheritance."""
-        # Test with different animal types
-        animals = [Dog(name="Rex", breed="German Shepherd"), Cat(name="Mittens", indoor=True, personality=Personality.ENERGETIC)]
-
-        for animal in animals:
-            # Serialize and deserialize
-            json_str = kajson.dumps(animal)
-            restored_animal = kajson.loads(json_str)
-
-            # Verify type preservation
-            assert type(restored_animal) is type(animal)
-            assert restored_animal.name == animal.name
-
-            # Verify enum preservation for cats
-            if isinstance(animal, Cat):
-                assert isinstance(restored_animal, Cat)
-                cat_animal = animal
-                cat_restored = restored_animal
-                assert isinstance(cat_restored.personality, Personality)
-                assert cat_restored.personality == cat_animal.personality

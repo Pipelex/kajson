@@ -153,12 +153,6 @@ class TestEnumDeserialization:
         assert restored.value == "option_b"
         assert restored.name == "OPTION_B"
 
-    def test_integer_enum_roundtrip(self):
-        """Test complete roundtrip for integer enum."""
-        # Skip this test for now since IntEnum has special serialization behavior
-        # We'll focus on regular Enum types
-        pytest.skip("IntEnum serialization needs special handling - tested separately")
-
     def test_auto_enum_roundtrip(self):
         """Test complete roundtrip for auto-generated enum."""
         original = AutoEnum.BLUE
