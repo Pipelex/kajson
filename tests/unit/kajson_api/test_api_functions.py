@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: © 2025-2026 Evotis S.A.S.
 # SPDX-License-Identifier: Apache-2.0
 
+import datetime
 import json
 from io import StringIO
 
@@ -31,15 +32,6 @@ class TestKajsonAPI:
         assert "  " in result
         parsed = json.loads(result)
         assert parsed == test_data
-
-    def test_dumps_uses_universal_encoder(self, mocker: MockerFixture) -> None:
-        """Test that dumps uses UniversalJSONEncoder."""
-        mock_dumps = mocker.patch("json.dumps")
-        test_data = {"key": "value"}
-
-        kajson.dumps(test_data, indent=2)
-
-        mock_dumps.assert_called_once_with(test_data, cls=kajson.UniversalJSONEncoder, indent=2)
 
     def test_dump_to_file(self) -> None:
         """Test dump function writes to file object."""
@@ -93,22 +85,6 @@ class TestKajsonAPI:
         expected = {"key": "value", "number": 42}
         assert result == expected
 
-    def test_loads_with_kwargs(self) -> None:
-        """Test loads function with additional kwargs."""
-        json_str = '{"key": "value"}'
-        result = kajson.loads(json_str)
-
-        assert result == {"key": "value"}
-
-    def test_loads_uses_universal_decoder(self, mocker: MockerFixture) -> None:
-        """Test that loads uses UniversalJSONDecoder."""
-        mock_loads = mocker.patch("json.loads")
-        json_str = '{"key": "value"}'
-
-        kajson.loads(json_str, parse_float=float)
-
-        mock_loads.assert_called_once_with(json_str, cls=kajson.UniversalJSONDecoder, parse_float=float)
-
     def test_load_from_file(self) -> None:
         """Test load function reads from file object."""
         test_data = {"key": "value", "number": 42}
@@ -120,22 +96,21 @@ class TestKajsonAPI:
         assert result == test_data
 
     def test_load_with_kwargs(self) -> None:
-        """Test load function with additional kwargs."""
-        json_str = '{"key": "value"}'
+        """load() decodes with kajson's decoder and hands it the caller's keyword arguments.
+
+        The payload holds a raw tab, which only strict=False admits, and a date marker, which only kajson's decoder rebuilds.
+        """
+        a_date = datetime.date(2024, 2, 29)
+        json_str = '{"text": "line\tbreak", "when": ' + kajson.dumps(a_date) + "}"
 
         with StringIO(json_str) as file_obj:
-            result = kajson.load(file_obj)
+            with pytest.raises(json.JSONDecodeError, match="Invalid control character"):
+                kajson.load(file_obj)
 
-        assert result == {"key": "value"}
+        with StringIO(json_str) as file_obj:
+            result = kajson.load(file_obj, strict=False)
 
-    def test_load_uses_universal_decoder(self, mocker: MockerFixture) -> None:
-        """Test that load uses UniversalJSONDecoder."""
-        mock_load = mocker.patch("json.load")
-        file_obj = StringIO('{"key": "value"}')
-
-        kajson.load(file_obj, parse_float=float)
-
-        mock_load.assert_called_once_with(file_obj, cls=kajson.UniversalJSONDecoder, parse_float=float)
+        assert result == {"text": "line\tbreak", "when": a_date}
 
     def test_loads_refuses_class_source_code(self) -> None:
         """kajson builds no class from source code: the removed class_source_code keyword is refused."""

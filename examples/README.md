@@ -5,34 +5,36 @@ This directory contains runnable Python examples demonstrating all the features 
 ## Examples from Documentation
 
 ### Basic Usage Examples
-- **01_basic_pydantic_serialization.py** - Basic Pydantic model with datetime serialization
-- **08_readme_basic_usage.py** - Shows the problem with standard JSON and how Kajson solves it
+- **ex_01_basic_pydantic_serialization.py** - Basic Pydantic model with datetime serialization
+- **ex_08_readme_basic_usage.py** - Shows the problem with standard JSON and how Kajson solves it
 
 ### Complex Nested Models
-- **02_nested_models_mixed_types.py** - BlogPost with Comment models, timedelta support
-- **09_readme_complex_nested.py** - Complex nested structures with metadata
+- **ex_02_nested_models_mixed_types.py** - BlogPost with Comment models, timedelta support
+- **ex_09_readme_complex_nested.py** - Complex nested structures with metadata
 
 ### Custom Type Support
-- **03_custom_classes_json_hooks.py** - Point class using `__json_encode__`/`__json_decode__` hooks
-- **11_readme_custom_hooks.py** - Vector class with custom JSON hooks
-- **04_registering_custom_encoders.py** - Register Decimal and Path type encoders
-- **10_readme_custom_registration.py** - Advanced custom type registration
+- **ex_03_custom_classes_json_hooks.py** - Point class using `__json_encode__`/`__json_decode__` hooks
+- **ex_11_readme_custom_hooks.py** - Vector class with custom JSON hooks
+- **ex_04_registering_custom_encoders.py** - Register Decimal and Path type encoders
+- **ex_10_readme_custom_registration.py** - Advanced custom type registration
 
 ### Mixed Type Handling
-- **05_mixed_types_lists.py** - Lists containing different types (Task, datetime, dict, list, time)
-- **12_readme_mixed_types.py** - Complex mixed-type data structures with timedelta
+- **ex_05_mixed_types_lists.py** - Lists containing different types (Task, datetime, dict, list, time)
+- **ex_12_readme_mixed_types.py** - Complex mixed-type data structures with timedelta
 
 ### Error Handling
-- **06_error_handling_validation.py** - Pydantic validation error handling
-- **13_readme_error_handling.py** - Clear error messages for validation failures
+- **ex_06_error_handling_validation.py** - Pydantic validation error handling
+- **ex_13_readme_error_handling.py** - Clear error messages for validation failures
 
 ### Integration Examples
-- **07_drop_in_replacement.py** - Using Kajson as a drop-in replacement for standard json
+- **ex_07_drop_in_replacement.py** - Using Kajson as a drop-in replacement for standard json
 
 ## Development and Testing Examples
 
-- **14_dynamic_class_registry.py** - When and why to use the class registry for dynamic classes
-- **15_pydantic_subclass_polymorphism.py** - Polymorphism with Pydantic models: subclass preservation during serialization
+- **ex_14_dynamic_class_registry.py** - When and why to use the class registry for dynamic classes
+- **ex_15_pydantic_subclass_polymorphism.py** - Polymorphism with Pydantic models: subclass preservation during serialization
+- **ex_16_generic_models.py** - Generic Pydantic models with type parameters, preserved through serialization
+- **ex_17_polymorphism_with_enums.py** - Polymorphic models with enum fields: subclass types and enum members both preserved
 
 ## Running the Examples
 
@@ -40,11 +42,11 @@ Each example can be run independently:
 
 ```bash
 # Run a specific example
-python examples/01_basic_pydantic_serialization.py
+python examples/ex_01_basic_pydantic_serialization.py
 
 # Or run from the examples directory
 cd examples
-python 01_basic_pydantic_serialization.py
+python ex_01_basic_pydantic_serialization.py
 ```
 
 ## Example Output

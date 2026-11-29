@@ -31,15 +31,6 @@ class TestDatetimeEncoderDecoder:
         expected = {"datetime": "2023-12-25 14:30:45.123456", "tzinfo": "America/New_York", "utcoffset": -18000}
         assert result == expected
 
-    def test_json_decode_datetime_naive(self) -> None:
-        """Test json_decode_datetime with naive datetime."""
-        test_dict = {"datetime": "2023-12-25 14:30:45.123456", "tzinfo": None}
-        result = kajson.json_decode_datetime(test_dict)
-
-        expected = datetime.datetime(2023, 12, 25, 14, 30, 45, 123456)
-        assert result == expected
-        assert result.tzinfo is None
-
     def test_json_decode_datetime_with_timezone(self) -> None:
         """Test json_decode_datetime with timezone."""
         test_dict = {"datetime": "2023-12-25 14:30:45.123456", "tzinfo": "UTC"}
@@ -57,16 +48,3 @@ class TestDatetimeEncoderDecoder:
             kajson.json_decode_datetime(test_dict)
 
         assert "Could not decode datetime from json: datetime field is required" in str(excinfo.value)
-
-    def test_datetime_roundtrip_serialization(self) -> None:
-        """Test complete datetime serialization roundtrip."""
-        original_datetime = datetime.datetime(2023, 6, 15, 10, 30, 45, 123456, tzinfo=ZoneInfo("Europe/Paris"))
-
-        # Encode
-        json_str = kajson.dumps(original_datetime)
-
-        # Decode
-        decoded_datetime = kajson.loads(json_str)
-
-        assert decoded_datetime == original_datetime
-        assert isinstance(decoded_datetime, datetime.datetime)

@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import datetime
 import logging
-from typing import Any, Dict
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -43,12 +43,15 @@ class TestKajsonStringSerDe:
     """Collection of kajson round-trip integration tests using JSON strings."""
 
     # ---------------------------------------------------------------------
-    # Pydantic models ------------------------------------------------------
+    # Pydantic models, arbitrary objects and mixed lists --------------------
     # ---------------------------------------------------------------------
 
-    @pytest.mark.parametrize("test_obj", SerDeTestCases.PYDANTIC_EXAMPLES)
-    def test_roundtrip_pydantic_examples(self, test_obj: Any) -> None:
-        """Round-trip a set of representative Pydantic examples."""
+    @pytest.mark.parametrize(
+        "test_obj",
+        [*SerDeTestCases.PYDANTIC_EXAMPLES, *SerDeTestCases.ARBITRARY_TYPES, *SerDeTestCases.LISTS],
+    )
+    def test_roundtrip_objects(self, test_obj: Any) -> None:
+        """Round-trip Pydantic examples, arbitrary objects implementing the hooks, and lists mixing them."""
         serialized = kajson.dumps(test_obj, indent=4)
         logging.info("Serialized JSON: %s", serialized)
 
@@ -58,14 +61,12 @@ class TestKajsonStringSerDe:
         assert test_obj == deserialized
 
     @pytest.mark.parametrize(
-        "test_obj, _test_obj_dict, _test_obj_dict_typed, test_obj_json_str4",
+        "test_obj, test_obj_json_str4",
         SerDeTestCases.PYDANTIC_FULL_CHECKS,
     )
     def test_roundtrip_pydantic_full(
         self,
         test_obj: BaseModel,
-        _test_obj_dict: Dict[str, Any],
-        _test_obj_dict_typed: Dict[str, Any],
         test_obj_json_str4: str,
     ) -> None:
         """Full round-trip on tricky Pydantic model including string equality.
@@ -95,34 +96,6 @@ class TestKajsonStringSerDe:
             _ = kajson.loads(obj_pydantic_tricky_types_json_str4_with_validation_error)
         expected_substring = "Could not instantiate pydantic BaseModel '<class 'tests.test_data.Number'>' using kwargs: 1 validation error for Number"
         assert expected_substring in str(excinfo.value)
-
-    # ------------------------------------------------------------------
-    # Arbitrary objects --------------------------------------------------
-    # ------------------------------------------------------------------
-
-    @pytest.mark.parametrize("test_obj", SerDeTestCases.ARBITRARY_TYPES)
-    def test_roundtrip_arbitrary_types(self, test_obj: Any) -> None:
-        """Round-trip arbitrary (non-pydantic) objects implementing hooks."""
-        serialized = kajson.dumps(test_obj, indent=4)
-        logging.info("Serialized JSON: %s", serialized)
-
-        deserialized = kajson.loads(serialized)
-        logging.info("Deserialized object (%s): %s", type(deserialized).__name__, deserialized)
-        assert test_obj == deserialized
-
-    # ------------------------------------------------------------------
-    # Lists of mixed objects --------------------------------------------
-    # ------------------------------------------------------------------
-
-    @pytest.mark.parametrize("test_obj", SerDeTestCases.LISTS)
-    def test_roundtrip_mixed_lists(self, test_obj: Any) -> None:
-        """Round-trip lists containing heterogeneous serialisable objects."""
-        serialized = kajson.dumps(test_obj, indent=4)
-        logging.info("Serialized JSON: %s", serialized)
-
-        deserialized = kajson.loads(serialized)
-        logging.info("Deserialized object (%s): %s", type(deserialized).__name__, deserialized)
-        assert test_obj == deserialized
 
 
 class TestDatetimeTimezoneRoundtrip:
@@ -191,16 +164,6 @@ class TestDatetimeTimezoneRoundtrip:
 
         assert restored == original
         assert isinstance(restored, datetime.timedelta)
-
-    def test_roundtrip_timezone(self) -> None:
-        """Test round-trip serialization of ZoneInfo timezone objects."""
-        original = ZoneInfo("UTC")
-
-        json_str = kajson.dumps(original)
-        restored = kajson.loads(json_str)
-
-        assert restored == original
-        assert isinstance(restored, ZoneInfo)
 
     @pytest.mark.parametrize("timezone_name", ["UTC", "America/New_York", "Europe/London", "Asia/Tokyo", "Australia/Sydney"])
     def test_roundtrip_various_timezones(self, timezone_name: str) -> None:

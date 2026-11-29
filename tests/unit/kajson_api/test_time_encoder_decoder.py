@@ -31,12 +31,18 @@ class TestTimeEncoderDecoder:
         expected = {"time": "14:30:45.123456", "tzinfo": "America/New_York", "utcoffset": None}
         assert result == expected
 
-    def test_json_decode_time_naive(self) -> None:
-        """Test json_decode_time with naive time (covers lines 163, 172-180)."""
-        test_dict = {"time": "14:30:45.123456", "tzinfo": None}
-        result = kajson.json_decode_time(test_dict)
+    @pytest.mark.parametrize(
+        "time_str, expected",
+        [
+            ("14:30:45.123456", datetime.time(14, 30, 45, 123456)),
+            ("14:30:45.000000", datetime.time(14, 30, 45, 0)),
+            ("09:15:30.000001", datetime.time(9, 15, 30, 1)),
+        ],
+    )
+    def test_json_decode_time_naive(self, time_str: str, expected: datetime.time) -> None:
+        """json_decode_time parses a naive time, whatever its microseconds."""
+        result = kajson.json_decode_time({"time": time_str, "tzinfo": None})
 
-        expected = datetime.time(14, 30, 45, 123456)
         assert result == expected
         assert result.tzinfo is None
 
@@ -50,23 +56,6 @@ class TestTimeEncoderDecoder:
         assert result == expected
         assert result.tzinfo is timezone
 
-    def test_json_decode_time_zero_microseconds(self) -> None:
-        """Test json_decode_time with zero microseconds."""
-        test_dict = {"time": "14:30:45.000000", "tzinfo": None}
-        result = kajson.json_decode_time(test_dict)
-
-        expected = datetime.time(14, 30, 45, 0)
-        assert result == expected
-
-    def test_json_decode_time_no_microseconds(self) -> None:
-        """Test json_decode_time parsing different time formats."""
-        # Test with small microseconds value
-        test_dict = {"time": "09:15:30.000001", "tzinfo": None}
-        result = kajson.json_decode_time(test_dict)
-
-        expected = datetime.time(9, 15, 30, 1)
-        assert result == expected
-
     def test_json_decode_time_missing_time_field(self) -> None:
         """Test json_decode_time with missing time field."""
         test_dict = {"tzinfo": None}
@@ -75,16 +64,3 @@ class TestTimeEncoderDecoder:
             kajson.json_decode_time(test_dict)
 
         assert "Could not decode time from json: time field is required" in str(excinfo.value)
-
-    def test_time_roundtrip_serialization(self) -> None:
-        """Test complete time serialization roundtrip."""
-        original_time = datetime.time(10, 30, 45, 123456)
-
-        # Encode
-        json_str = kajson.dumps(original_time)
-
-        # Decode
-        decoded_time = kajson.loads(json_str)
-
-        assert decoded_time == original_time
-        assert isinstance(decoded_time, datetime.time)

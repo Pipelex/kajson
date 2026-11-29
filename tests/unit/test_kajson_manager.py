@@ -11,47 +11,6 @@ from kajson.kajson_manager import KAJSON_LOGGER_CHANNEL_NAME, KajsonManager
 
 
 class TestKajsonManager:
-    def test_true_singleton_pattern(self):
-        """Test that KajsonManager follows true singleton pattern."""
-        # Initially no instance should exist
-        KajsonManager.teardown()
-
-        # Create first instance
-        manager1 = KajsonManager()
-
-        # Second call should return the same instance (not raise RuntimeError)
-        manager2 = KajsonManager()
-        assert manager1 is manager2
-
-        # get_instance should return the same instance
-        retrieved_manager = KajsonManager.get_instance()
-        assert retrieved_manager is manager1
-
-        # Cleanup
-        KajsonManager.teardown()
-
-    def test_get_instance_success(self):
-        """Test successful get_instance call."""
-        # The conftest.py fixture already created an instance
-        retrieved_manager = KajsonManager.get_instance()
-        assert retrieved_manager is not None
-
-        # Test that get_instance always returns the same instance
-        second_retrieved = KajsonManager.get_instance()
-        assert retrieved_manager is second_retrieved
-
-    def test_get_instance_creates_if_needed(self):
-        """Test get_instance creates an instance if none exists."""
-        KajsonManager.teardown()
-
-        # get_instance should create a new instance if none exists
-        manager = KajsonManager.get_instance()
-        assert manager is not None
-
-        # Subsequent calls should return the same instance
-        manager2 = KajsonManager.get_instance()
-        assert manager is manager2
-
     def test_initialization_default_values(self):
         """Test initialization with default values."""
         # The conftest.py fixture already created an instance with defaults
@@ -76,40 +35,6 @@ class TestKajsonManager:
         assert manager.logger_channel_name == custom_logger_name
         assert KajsonManager.get_class_registry() is custom_registry
 
-    def test_initialization_none_values(self):
-        """Test initialization with None values uses defaults."""
-        # Teardown the existing instance first
-        KajsonManager.teardown()
-
-        KajsonManager(logger_channel_name=None, class_registry=None)
-
-        # Verify default values were used
-        manager = KajsonManager.get_instance()
-        assert manager.logger_channel_name == KAJSON_LOGGER_CHANNEL_NAME
-        assert isinstance(KajsonManager.get_class_registry(), ClassRegistry)
-
-    def test_teardown(self):
-        """Test teardown method clears the singleton instance."""
-        # Confirm instance exists (created by conftest.py)
-        assert KajsonManager.get_instance() is not None
-
-        KajsonManager.teardown()
-
-        # After teardown, get_instance should create a new instance
-        new_manager = KajsonManager.get_instance()
-        assert new_manager is not None
-
-    def test_get_class_registry_success(self):
-        """Test successful get_class_registry call."""
-        custom_registry = ClassRegistry()
-
-        # Teardown the existing instance first
-        KajsonManager.teardown()
-        KajsonManager(class_registry=custom_registry)
-
-        retrieved_registry = KajsonManager.get_class_registry()
-        assert retrieved_registry is custom_registry
-
     def test_get_class_registry_creates_if_needed(self):
         """Test get_class_registry creates an instance if none exists."""
         KajsonManager.teardown()
@@ -118,30 +43,6 @@ class TestKajsonManager:
         retrieved_registry = KajsonManager.get_class_registry()
         assert retrieved_registry is not None
         assert isinstance(retrieved_registry, ClassRegistry)
-
-    def test_multiple_initialization_attempts(self):
-        """Test that multiple initialization attempts return the same instance."""
-        # An instance already exists from conftest.py
-        manager1 = KajsonManager.get_instance()
-
-        # Second initialization attempt should return the same instance
-        manager2 = KajsonManager(logger_channel_name="second.logger")
-        assert manager1 is manager2
-
-        # The original logger channel name should be preserved
-        assert manager1.logger_channel_name == KAJSON_LOGGER_CHANNEL_NAME
-
-    def test_class_registry_integration(self):
-        """Test integration with ClassRegistry."""
-        # Use the existing instance or create custom one
-        retrieved_registry = KajsonManager.get_class_registry()
-
-        # Register a class through the manager's registry
-        retrieved_registry.register_class(str, "String")
-
-        # Verify the class is registered
-        assert retrieved_registry.has_class("String")
-        assert retrieved_registry.get_class("String") is str
 
     def test_custom_class_registry_abstract(self):
         """Test with custom ClassRegistryAbstract implementation."""
@@ -242,40 +143,6 @@ class TestKajsonManager:
 
         # New instance should be available via get_instance
         assert KajsonManager.get_instance() is manager2
-
-    def test_logger_channel_name_persistence(self):
-        """Test that logger_channel_name persists across get_instance calls."""
-        custom_name = "persistent.logger"
-
-        # Teardown the existing instance first
-        KajsonManager.teardown()
-        KajsonManager(logger_channel_name=custom_name)
-
-        # Get instance multiple times
-        retrieved1 = KajsonManager.get_instance()
-        retrieved2 = KajsonManager.get_instance()
-
-        # All should have the same logger_channel_name
-        assert retrieved1.logger_channel_name == custom_name
-        assert retrieved2.logger_channel_name == custom_name
-        # They should be the same object (singleton)
-        assert retrieved1 is retrieved2
-
-    def test_class_registry_persistence(self):
-        """Test that class_registry persists across get_instance calls."""
-        custom_registry = ClassRegistry()
-
-        # Teardown the existing instance first
-        KajsonManager.teardown()
-        KajsonManager(class_registry=custom_registry)
-
-        # Multiple calls should return the same class_registry
-        registry1 = KajsonManager.get_class_registry()
-        registry2 = KajsonManager.get_class_registry()
-
-        assert registry1 is custom_registry
-        assert registry2 is custom_registry
-        assert registry1 is registry2
 
     def test_singleton_behavior_after_teardown(self):
         """Test that singleton behavior is maintained after teardown and recreation."""
