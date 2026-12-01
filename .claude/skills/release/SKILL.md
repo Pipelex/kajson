@@ -3,13 +3,13 @@ name: release
 description: >
   Cut a release of kajson, the universal JSON encoder/decoder published to PyPI:
   the release/vX.Y.Z worktree, the pyproject.toml bump and the uv.lock that
-  follows, the changelog entry, the quality gates, one commit, and a pull request
-  to main. Use when the user says "release", "cut a release", "bump version",
-  "prepare a release", "make a release", "ship it", "create release branch",
-  "promote dev to main", "tag a version", or any variation of shipping a new
-  version of kajson. Changelog content passed inline ("/release Added an encoder
-  for slots dataclasses") becomes the entry. The merge is landed by /ledger-land,
-  never by this skill.
+  follows, the changelog entry, the local lint gates, one commit, and a pull
+  request to main whose CI runs the test suite. Use when the user says
+  "release", "cut a release", "bump version", "prepare a release", "make a
+  release", "ship it", "create release branch", "promote dev to main", "tag a
+  version", or any variation of shipping a new version of kajson. Changelog
+  content passed inline ("/release Added an encoder for slots dataclasses")
+  becomes the entry. The merge is landed by /ledger-land, never by this skill.
 ---
 
 # Releasing kajson
@@ -45,8 +45,9 @@ The registry can equally be read with `pip index versions kajson` where a `pip` 
 Run in the worktree, in this order, before the commit:
 
 1. `make agent-check` — unused imports, ruff format, ruff lint, pyright, mypy. **It rewrites files** (`ruff check --fix`, `ruff format`), so whatever it touches joins the release commit. Red blocks the release: fix the code, never loosen the target.
-2. `make agent-test` — the pytest suite, quiet unless it fails. `tests-check.yml` runs the same tests across every supported Python on the pull request, so a red one here is a red pull request there.
-3. **When `docs/` or `mkdocs.yml` changed since the last release**, `make docs-check` (`mkdocs build --strict`). `git log $(git describe --tags --abbrev=0)..HEAD --oneline -- docs/ mkdocs.yml` says whether they did; if nothing changed, skip it and say so. Strict mode fails on a dead link, and `doc-check.yml` runs the same strict build on the pull request whenever those paths changed, so this is what keeps the pull request from opening red. The docs deploy on `main` is `mkdocs gh-deploy`, which is not strict and would publish the dead link rather than fail.
+2. **When `docs/` or `mkdocs.yml` changed since the last release**, `make docs-check` (`mkdocs build --strict`). `git log $(git describe --tags --abbrev=0)..HEAD --oneline -- docs/ mkdocs.yml` says whether they did; if nothing changed, skip it and say so. Strict mode fails on a dead link, and `doc-check.yml` runs the same strict build on the pull request whenever those paths changed, so this is what keeps the pull request from opening red. The docs deploy on `main` is `mkdocs gh-deploy`, which is not strict and would publish the dead link rather than fail.
+
+The test suite is not a local gate: in this public repository an agent never runs the full suite on the laptop (`make agent-test`, `make test`). `tests-check.yml` runs it on the release pull request across every supported Python, and that pull request's green CI is the gate before its merge: the release is not merged until every check on its last head has passed, `Tests check` on every Python included, even though only `Lint (all versions)` is a required status.
 
 ## The release commit
 
@@ -58,7 +59,7 @@ Run in the worktree, in this order, before the commit:
 - `version-check.yml` — the `pyproject.toml` version equals the version in the branch name, **and** is strictly greater than the one on `main`.
 - `changelog-check.yml` — `CHANGELOG.md` carries a `## [vX.Y.Z] - ` heading for that version. It asserts nothing about `[Unreleased]`; leaving none behind is the play's rule, not CI's.
 - `lint-check.yml` — ruff format, ruff lint, pyright and mypy on every supported Python; the aggregator job `Lint (all versions)` is the single required status.
-- `tests-check.yml` — the suite on every supported Python, run twice: once normally, once under `PYTHONTZPATH=/nonexistent`, which is how kajson proves it still decodes aware datetimes on a host with no system timezone database.
+- `tests-check.yml` — the suite on every supported Python, run twice: once normally, once under `PYTHONTZPATH=/nonexistent`, which is how kajson proves it still decodes aware datetimes on a host with no system timezone database. This is the release's only run of the suite, so its green is what the merge waits for.
 - `doc-check.yml` — `mkdocs build --strict`, only when `docs/**` or `mkdocs.yml` changed.
 - The CLA Assistant — the CLA Assistant is not a workflow of this repository: the organization ruleset `cla` (github-manager's `config/organization.yaml`) runs Pipelex/.github's `cla.yml` on every pull request into `dev`, and on none into `main`.
 
