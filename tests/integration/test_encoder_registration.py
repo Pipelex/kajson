@@ -134,7 +134,7 @@ class TestCustomEncoderRegistration:
 
         def encode_bytes(value: bytes) -> Dict[str, str]:
             encoded = base64.b64encode(value).decode()
-            return {"bytes_b64": encoded, "__class__": "bytes", "__module__": "builtins"}
+            return {"bytes_b64": encoded}
 
         def decode_bytes(dct: Dict[str, str]) -> bytes:
             return base64.b64decode(dct["bytes_b64"].encode())
@@ -158,7 +158,7 @@ class TestCustomEncoderRegistration:
         """Custom (de)serialisation for :class:`set`. Represented as list."""
 
         def encode_set(value: set[Any]) -> Dict[str, Any]:
-            return {"items": list(value), "__class__": "set", "__module__": "builtins"}
+            return {"items": list(value)}
 
         def decode_set(dct: Dict[str, Any]) -> set[Any]:
             return set(dct["items"])
@@ -182,7 +182,7 @@ class TestCustomEncoderRegistration:
         """Custom (de)serialisation for :class:`pathlib.Path`."""
 
         def encode_path(value: Path) -> Dict[str, str]:
-            return {"path": str(value), "__class__": "Path", "__module__": "pathlib"}
+            return {"path": str(value)}
 
         def decode_path(dct: Dict[str, str]) -> Path:
             return Path(dct["path"])
