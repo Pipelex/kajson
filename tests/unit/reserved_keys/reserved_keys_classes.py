@@ -49,3 +49,7 @@ class PlainObject:
 
     def __init__(self, payload: dict[str, Any]) -> None:
         self.payload = payload
+
+
+class AttributeBag:
+    """An object with a no-argument constructor, which kajson rebuilds by replacing its `__dict__`."""

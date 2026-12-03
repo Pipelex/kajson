@@ -267,7 +267,8 @@ class UniversalJSONEncoder(json.JSONEncoder):
 
         # Add the metadata used to reconstruct the object, always from its real class:
         encoded[CLASS_KEY] = str(obj.__class__.__name__)
-        encoded[MODULE_KEY] = _get_object_module(obj)
+        # Both from the class: an instance's `__dict__` can hide `__module__`, never `__class__`.
+        encoded[MODULE_KEY] = _get_type_module(obj.__class__)
 
         return encoded
 
@@ -335,25 +336,6 @@ def _encode_dataclass_fields(obj: Any) -> dict[str, Any]:
             continue
         result[the_field.name] = field_value
     return result
-
-
-def _get_object_module(obj: Any) -> str:
-    """
-    Get the name of the module from which the given object was created.
-    Args:
-        obj (object): Any object.
-    Return:
-        str - The name of the module from which the given object was created.
-    """
-    try:
-        module_name = str(obj.__module__)
-    except AttributeError:
-        module_name = _get_type_module(obj.__class__)
-    # Keep __main__ as is - the decoder will handle it via class registry fallback
-    return module_name
-
-    # Remark 1: Builtin objects don't have a __module__ attribute.
-    # Remark 2: inspect.getmodule(obj) should work but it doesn't.
 
 
 # Expressions used to find module names (compiled once at import time):

@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Changed
-- **The marker always names the real class (Breaking)**: the encoder writes `__class__` and `__module__` from the object's own class and module every time, and a `__class__` or `__module__` key that a registered encoding function, a `__json_encode__()` method or an object's `__dict__` returns is kept as data, which the decoding side gets back, instead of replacing the marker. To share one encoding function between related types, register it, and a decoder, for each type.
+- **The marker always names the real class (Breaking)**: the encoder writes `__class__` and `__module__` from the object's own class every time, even when the object's attributes include a `__module__`, and a `__class__` or `__module__` key that a registered encoding function, a `__json_encode__()` method or an object's `__dict__` returns is kept as data, which the decoding side gets back, instead of replacing the marker. To share one encoding function between related types, register it, and a decoder, for each type.
 
 ### Fixed
 - **Dictionaries keep every key through a round trip**: a dict holding `__class__`, `__module__` or `__kajson_escaped__`, at any depth, in a list, in a model field or returned by a `default` callback, now decodes as the dict that was encoded, in both the default and safe modes, where it used to decode incorrectly or fail to decode. The encoder moves those keys into one `__kajson_escaped__` entry, a list of `[key, value]` pairs that the decoder puts back, and JSON without such keys is written as before; a malformed `__kajson_escaped__` entry raises `KajsonDecoderError`.

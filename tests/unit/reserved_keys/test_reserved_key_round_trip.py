@@ -2,12 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import datetime
+import json
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
 
 import kajson
-from tests.unit.reserved_keys.reserved_keys_classes import PACKAGE_NAME, DatedHolderModel, HolderModel, HookObject, PlainObject
+from tests.unit.reserved_keys.reserved_keys_classes import PACKAGE_NAME, AttributeBag, DatedHolderModel, HolderModel, HookObject, PlainObject
 from tests.unit.reserved_keys.test_data import ReservedKeyCases
 
 
@@ -105,3 +107,26 @@ class TestReservedKeyRoundTrip:
         result = kajson.loads(kajson.dumps(PlainObject(payload)))
         assert isinstance(result, PlainObject)
         assert result.payload == payload
+
+    @pytest.mark.parametrize(
+        "attributes",
+        [
+            {"name": "x", "__module__": "datetime"},
+            {"name": "x", "__module__": 42},
+            {"__module__": "datetime", "__class__": "date", "__kajson_escaped__": "x"},
+        ],
+    )
+    def test_instance_data_never_sets_the_marker(self, attributes: dict[str, Any]) -> None:
+        """An instance whose __dict__ holds __module__ is marked with its class's module, and its data round-trips."""
+        holder = AttributeBag()
+        holder.__dict__.update(attributes)
+        namespace = SimpleNamespace(**attributes)
+
+        for original in (holder, namespace):
+            json_string = kajson.dumps(original)
+            marker = json.loads(json_string)
+            assert marker["__class__"] == type(original).__name__
+            assert marker["__module__"] == type(original).__module__
+            result = kajson.loads(json_string)
+            assert type(result) is type(original)
+            assert vars(result) == vars(original)
