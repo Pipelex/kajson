@@ -76,6 +76,19 @@ class UniversalJSONEncoder(json.JSONEncoder):
     # Set only on the copy that `encode()` runs first, which does not escape (see `encode()`):
     _optimistic_pass: _OptimisticPass | None = None
 
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Take the arguments of `json.JSONEncoder`.
+
+        A `default` callback given here replaces `default()`, as in `json.JSONEncoder`;
+        kajson then writes no marker for the objects it encodes, and escapes the reserved
+        keys of the dicts it returns, so they round-trip as data like any other dict.
+        """
+        super().__init__(*args, **kwargs)
+        callback = self.__dict__.get("default")
+        if callback is not None:
+            # `json.JSONEncoder` stores the callback as an instance attribute shadowing the method; wrap it in place.
+            self.__dict__["default"] = _EscapingCallback(callback, check_circular=self.check_circular)
+
     @staticmethod
     def register(obj_type: type[T], encoding_function: Callable[[T], dict[str, Any]]) -> None:
         """
@@ -288,6 +301,19 @@ class _OptimisticPass:
         if _QUOTED_ESCAPE_KEY in text:
             return False
         return text.count(_QUOTED_CLASS_KEY) == self.marker_count and text.count(_QUOTED_MODULE_KEY) == self.marker_count
+
+
+class _EscapingCallback:
+    """A `default` callback given to the encoder, whose results are escaped as data."""
+
+    __slots__ = ("_callback", "_check_circular")
+
+    def __init__(self, callback: Callable[[Any], Any], *, check_circular: bool) -> None:
+        self._callback = callback
+        self._check_circular = check_circular
+
+    def __call__(self, o: Any) -> Any:
+        return escape_reserved_keys(self._callback(o), check_circular=self._check_circular)
 
 
 _QUOTED_CLASS_KEY = json.dumps(CLASS_KEY)

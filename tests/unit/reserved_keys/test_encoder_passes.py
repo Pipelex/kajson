@@ -66,3 +66,38 @@ class TestEncoderPasses:
         walk = mocker.spy(UniversalJSONEncoder, "iterencode")
         kajson.dumps(value)
         assert walk.call_count == 2
+
+    @pytest.mark.parametrize(
+        "returned",
+        [
+            {"__kajson_escaped__": "payload"},
+            {"__class__": "Foo", "a": 1, "nested": {"__module__": "m"}},
+            {"plain": [{"__class__": "date", "__module__": "datetime"}]},
+        ],
+    )
+    def test_default_callback_results_round_trip(self, returned: dict[str, Any]) -> None:
+        """A `default=` callback replaces kajson's own, and the dicts it returns are escaped as data."""
+
+        class Unknown:
+            pass
+
+        def callback(_obj: Any) -> dict[str, Any]:
+            return returned
+
+        json_string = kajson.dumps(Unknown(), default=callback)
+        assert kajson.loads(json_string) == returned
+
+        stream = io.StringIO()
+        kajson.dump(Unknown(), stream, default=callback)
+        assert kajson.loads(stream.getvalue()) == returned
+
+    @pytest.mark.parametrize("leaf", [{"name": "x"}, {"__class__": 1}], ids=["clean leaf", "reserved leaf"])
+    def test_deep_nesting_round_trips(self, leaf: dict[str, Any]) -> None:
+        """The escape walk reaches about the depth the JSON encoder itself reaches."""
+        value: Any = [leaf]
+        for _ in range(900):
+            value = [value]
+        stream = io.StringIO()
+        kajson.dump(value, stream)
+        assert kajson.loads(stream.getvalue()) == value
+        assert kajson.loads(kajson.dumps(value)) == value

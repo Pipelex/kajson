@@ -228,7 +228,7 @@ kajson.dumps({"name": "x", "__class__": "Foo"})
 # {"name": "x", "__kajson_escaped__": [["__class__", "Foo"]]}
 ```
 
-The decoder takes that entry out of every JSON object, reads the marker, if any, from what remains, and puts the keys back, so the dictionary comes back with every key it had. JSON that holds no reserved key outside the markers is written exactly as before.
+A `default` callback passed to `kajson.dumps` or `kajson.dump` replaces kajson's own encoding, as it does in the standard library, so the objects it handles get no marker, and the dictionaries it returns are escaped the same way. The decoder takes that entry out of every JSON object, reads the marker, if any, from what remains, and puts the keys back, so the dictionary comes back with every key it had. JSON that holds no reserved key outside the markers is written exactly as before.
 
 Escaping needs a walk over the dictionaries, lists and tuples in Python, whereas the standard library writes them in C. So `encode()`, which `kajson.dumps` uses, first encodes the object without walking, then checks the result for reserved keys beyond the markers it wrote, and only when it finds one encodes the object again with escaping. In that case the encoding functions and `__json_encode__()` methods of the objects it holds run twice, so keep them free of side effects. `iterencode()`, which `kajson.dump` uses, always escapes as it goes.
 

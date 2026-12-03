@@ -64,59 +64,53 @@ def escape_reserved_keys(value: Any, *, check_circular: bool) -> Any:
 
 
 def _escape_container(container: Any, active: set[int] | None) -> Any:
-    """Escape a dict, list or tuple; `container` is known to be one of them."""
+    """Escape a dict, list or tuple; `container` is known to be one of them.
+
+    One function per nesting level, so the walk reaches the same depth as the JSON
+    encoder before Python's recursion limit.
+    """
+    container_id = id(container)
     if active is not None:
-        container_id = id(container)
         if container_id in active:
             # A cycle: leave it as is, so the JSON encoder raises its own circular-reference error.
             return container
         active.add(container_id)
-        try:
-            return _escape_known_container(container, active)
-        finally:
-            active.discard(container_id)
-    return _escape_known_container(container, active)
 
-
-def _escape_known_container(container: Any, active: set[int] | None) -> Any:
     if isinstance(container, dict):
-        return _escape_dict(cast(dict[Any, Any], container), active)
-    return _escape_sequence(cast("list[Any] | tuple[Any, ...]", container), active)
+        the_dict = cast(dict[Any, Any], container)
+        dict_result: dict[Any, Any] | None = None
+        for key, item in the_dict.items():
+            if isinstance(item, _CONTAINER_TYPES):
+                escaped_item = _escape_container(item, active)
+                if escaped_item is not item:
+                    if dict_result is None:
+                        dict_result = dict(the_dict)
+                    dict_result[key] = escaped_item
+        if CLASS_KEY in the_dict or MODULE_KEY in the_dict or ESCAPE_KEY in the_dict:
+            if dict_result is None:
+                dict_result = dict(the_dict)
+            escaped_pairs: list[list[Any]] = []
+            for reserved_key in RESERVED_KEYS:
+                if reserved_key in dict_result:
+                    escaped_pairs.append([reserved_key, dict_result.pop(reserved_key)])
+            dict_result[ESCAPE_KEY] = escaped_pairs
+        result: Any = dict_result
+    else:
+        sequence = cast("list[Any] | tuple[Any, ...]", container)
+        list_result: list[Any] | None = None
+        for index, item in enumerate(sequence):
+            if isinstance(item, _CONTAINER_TYPES):
+                escaped_item = _escape_container(item, active)
+                if escaped_item is not item:
+                    if list_result is None:
+                        list_result = list(sequence)
+                    list_result[index] = escaped_item
+        result = list_result
 
-
-def _escape_dict(the_dict: dict[Any, Any], active: set[int] | None) -> dict[Any, Any]:
-    result: dict[Any, Any] | None = None
-    for key, item in the_dict.items():
-        if isinstance(item, _CONTAINER_TYPES):
-            escaped_item = _escape_container(item, active)
-            if escaped_item is not item:
-                if result is None:
-                    result = dict(the_dict)
-                result[key] = escaped_item
-    if CLASS_KEY in the_dict or MODULE_KEY in the_dict or ESCAPE_KEY in the_dict:
-        if result is None:
-            result = dict(the_dict)
-        escaped_pairs: list[list[Any]] = []
-        for reserved_key in RESERVED_KEYS:
-            if reserved_key in result:
-                escaped_pairs.append([reserved_key, result.pop(reserved_key)])
-        result[ESCAPE_KEY] = escaped_pairs
+    if active is not None:
+        active.discard(container_id)
     if result is None:
-        return the_dict
-    return result
-
-
-def _escape_sequence(sequence: list[Any] | tuple[Any, ...], active: set[int] | None) -> list[Any] | tuple[Any, ...]:
-    result: list[Any] | None = None
-    for index, item in enumerate(sequence):
-        if isinstance(item, _CONTAINER_TYPES):
-            escaped_item = _escape_container(item, active)
-            if escaped_item is not item:
-                if result is None:
-                    result = list(sequence)
-                result[index] = escaped_item
-    if result is None:
-        return sequence
+        return cast(Any, container)
     return result
 
 
