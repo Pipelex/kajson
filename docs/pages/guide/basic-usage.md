@@ -151,6 +151,23 @@ for ts in restored["timestamps"]:
     assert isinstance(ts, datetime)
 ```
 
+### Dictionaries Keep Every Key
+
+A dictionary comes back with every key it had, including `__class__`, `__module__` and `__kajson_escaped__`, the keys kajson uses itself. The encoder moves those keys into one `__kajson_escaped__` entry, a list of `[key, value]` pairs, and the decoder puts them back:
+
+```python
+import kajson
+
+schema = {"title": "Order", "__class__": "Order", "__module__": "shop.models"}
+
+json_str = kajson.dumps(schema)
+# {"title": "Order", "__kajson_escaped__": [["__class__", "Order"], ["__module__", "shop.models"]]}
+
+assert kajson.loads(json_str) == schema
+```
+
+The same holds for a dictionary nested anywhere, in a list, in another dictionary or in a field of a pydantic model. JSON whose dictionaries hold none of those keys is written as it always was.
+
 ## Advanced Options
 
 ### Custom Separators

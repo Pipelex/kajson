@@ -22,16 +22,18 @@ All additions and modifications are Copyright (c) 2025 Evotis S.A.S.
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import json
 import re
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any, ClassVar, TypeVar, cast
 
 from typing_extensions import override
 
 from kajson.exceptions import UnijsonEncoderError
+from kajson.reserved_keys import CLASS_KEY, ESCAPE_KEY, MODULE_KEY, escape_reserved_keys
 
 IS_ENCODER_FALLBACK_ENABLED = False
 FALLBACK_MESSAGE = " Trying something else."
@@ -54,10 +56,13 @@ class UniversalJSONEncoder(json.JSONEncoder):
 
     The encoder adds attributes `__module__` and `__class__` to the resulting JSON
     objects to enable the identification of the object from which they were constructed.
-    They both can be added directly into your encoder to use the same encoder for
-    multiple objects (by setting it to a superclass for instance). See the encoders
-    for timezones for an example of this. If your encoder already sets them, then they
-    won't be modified in this universal encoder. Your values will stay.
+    It always writes them from the object's real class and module. Every dict it writes
+    as data, a plain dict at any depth or the dict an encoding function, a
+    `__json_encode__()` method or the object's `__dict__` gives, keeps every key through
+    a round trip: its reserved keys (`__class__`, `__module__` and `__kajson_escaped__`)
+    are moved into one `__kajson_escaped__` entry, a list of `[key, value]` pairs, which
+    the decoder puts back. So a `__class__` or `__module__` key an encoding function
+    returns is data, not the object's marker.
 
     How to use this class:
         `json.dumps(obj, cls=UniversalJSONEncoder)`
@@ -67,6 +72,22 @@ class UniversalJSONEncoder(json.JSONEncoder):
 
     # The registered encoding functions:
     _encoders: ClassVar[dict[type[Any], Callable[[Any], dict[str, Any]]]] = {}
+
+    # Set only on the copy that `encode()` runs first, which does not escape (see `encode()`):
+    _optimistic_pass: _OptimisticPass | None = None
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Take the arguments of `json.JSONEncoder`.
+
+        A `default` callback given here replaces `default()`, as in `json.JSONEncoder`;
+        kajson then writes no marker for the objects it encodes, and escapes the reserved
+        keys of the dicts it returns, so they round-trip as data like any other dict.
+        """
+        super().__init__(*args, **kwargs)
+        callback = self.__dict__.get("default")
+        if callback is not None:
+            # `json.JSONEncoder` stores the callback as an instance attribute shadowing the method; wrap it in place.
+            self.__dict__["default"] = _EscapingCallback(callback, check_circular=self.check_circular)
 
     @staticmethod
     def register(obj_type: type[T], encoding_function: Callable[[T], dict[str, Any]]) -> None:
@@ -104,6 +125,36 @@ class UniversalJSONEncoder(json.JSONEncoder):
         """Get the registered encoder for the given type. Primarily for testing purposes."""
         return cls._encoders.get(obj_type)
 
+    @override
+    def encode(self, o: Any) -> str:
+        """Encode the given object to a JSON string, escaping the reserved keys of its data.
+
+        Escaping needs a walk over every dict, list and tuple in Python, whereas the
+        standard encoder writes them in C. So the object is first encoded by a copy of
+        this encoder that does not walk them and counts the markers it writes. When the
+        result holds no `__class__` or `__module__` key beyond those markers and no
+        `__kajson_escaped__` key, no data held a reserved key and that result is final.
+        Otherwise the object is encoded again with escaping, so in that case the encoding
+        hooks of the objects it holds run twice.
+        """
+        optimistic_pass = _OptimisticPass()
+        optimistic_encoder = copy.copy(self)
+        optimistic_encoder._optimistic_pass = optimistic_pass
+        text = json.JSONEncoder.encode(optimistic_encoder, o)
+        if optimistic_pass.found_no_reserved_key(text):
+            return text
+        return json.JSONEncoder.encode(self, o)
+
+    @override
+    def iterencode(self, o: Any, _one_shot: bool = False) -> Iterator[str]:
+        """Encode the given object in chunks, escaping the reserved keys of every dict it holds as data.
+
+        `json.dump()` goes through this method directly, and `encode()` through it.
+        """
+        if self._optimistic_pass is None:
+            o = escape_reserved_keys(o, check_circular=self.check_circular)
+        return super().iterencode(o, _one_shot)
+
     # argument must be named "o" to override the default method
     @override
     def default(self, o: Any) -> dict[str, Any]:
@@ -114,6 +165,8 @@ class UniversalJSONEncoder(json.JSONEncoder):
          - Registered encoding function (if one is found)
          - `__json_encode__()` as provided by the custom class (if it's found)
          - Use the default __dict__ property of the object (for custom classes)
+        The reserved keys of the resulting dict, and of every plain dict inside its
+        values, are escaped, then the marker of the object's real class is added.
         Args:
             o (object): The object to serialise.
         Return:
@@ -129,6 +182,8 @@ class UniversalJSONEncoder(json.JSONEncoder):
             pass
 
         already_encoded = False
+        # Whether `the_dict` was built here, so it may be changed in place:
+        owns_dict = False
         the_dict: dict[str, Any] = {}
 
         # Use a registered encoding function:
@@ -175,6 +230,7 @@ class UniversalJSONEncoder(json.JSONEncoder):
                     # Keep everything else
                     the_dict[k] = v
                 already_encoded = True
+                owns_dict = True
             except AttributeError:
                 pass
 
@@ -184,23 +240,86 @@ class UniversalJSONEncoder(json.JSONEncoder):
         if not already_encoded and hasattr(obj, "__dataclass_fields__"):
             the_dict = _encode_dataclass_fields(obj)
             already_encoded = True
+            owns_dict = True
 
         # If nothing worked, raise an exception like the default JSON encoder would:
         if not already_encoded:
             raise TypeError(f"Type {type(obj)} is not JSON serializable. Value: {obj}")
 
-        # Add the metadata used to reconstruct the object (if necessary):
-        if "__class__" not in the_dict:
-            the_dict["__class__"] = str(obj.__class__.__name__)
-        if "__module__" not in the_dict:
-            the_dict["__module__"] = _get_object_module(obj)
+        if not isinstance(the_dict, dict):  # pyright: ignore[reportUnnecessaryIsInstance]
+            msg = f"Encoding of type '{type(obj)}' gave a {type(the_dict).__name__}, where a dict is expected."
+            raise UnijsonEncoderError(msg)
 
-        return the_dict
+        optimistic_pass = self._optimistic_pass
+        encoded: dict[str, Any]
+        if optimistic_pass is not None:
+            # The first pass of `encode()` only notes whether escaping is needed and counts the markers.
+            if CLASS_KEY in the_dict or MODULE_KEY in the_dict or ESCAPE_KEY in the_dict:
+                optimistic_pass.saw_reserved_key = True
+            optimistic_pass.marker_count += 1
+            encoded = the_dict
+        else:
+            # The keys of the dict are data: escape the reserved ones, here and in every plain dict inside it.
+            encoded = cast(dict[str, Any], escape_reserved_keys(the_dict, check_circular=self.check_circular))
+        if encoded is the_dict and not owns_dict:
+            # Never write the marker into a dict an encoding function or `__json_encode__()` handed over.
+            encoded = dict(the_dict)
+
+        # Add the metadata used to reconstruct the object, always from its real class:
+        encoded[CLASS_KEY] = str(obj.__class__.__name__)
+        # Both from the class: an instance's `__dict__` can hide `__module__`, never `__class__`.
+        encoded[MODULE_KEY] = _get_type_module(obj.__class__)
+
+        return encoded
 
 
 #########################################################################################
 #########################################################################################
 #########################################################################################
+
+
+class _OptimisticPass:
+    """What the first, non-escaping pass of `UniversalJSONEncoder.encode()` saw."""
+
+    __slots__ = ("marker_count", "saw_reserved_key")
+
+    def __init__(self) -> None:
+        # How many objects were given a `__class__` and `__module__` marker:
+        self.marker_count = 0
+        # Whether a dict built for an object already held a reserved key:
+        self.saw_reserved_key = False
+
+    def found_no_reserved_key(self, text: str) -> bool:
+        """Whether the JSON written by the pass holds no reserved key outside the markers it added.
+
+        A key is always written as a quoted JSON string, so every `__class__` or `__module__`
+        key in `text` is an occurrence of `"__class__"` or `"__module__"`. Inside a string
+        value, a quote is written escaped, so the only other occurrence is a string value
+        equal to the key's name, which merely sends the object to the escaping pass.
+        """
+        if self.saw_reserved_key:
+            return False
+        if _QUOTED_ESCAPE_KEY in text:
+            return False
+        return text.count(_QUOTED_CLASS_KEY) == self.marker_count and text.count(_QUOTED_MODULE_KEY) == self.marker_count
+
+
+class _EscapingCallback:
+    """A `default` callback given to the encoder, whose results are escaped as data."""
+
+    __slots__ = ("_callback", "_check_circular")
+
+    def __init__(self, callback: Callable[[Any], Any], *, check_circular: bool) -> None:
+        self._callback = callback
+        self._check_circular = check_circular
+
+    def __call__(self, o: Any) -> Any:
+        return escape_reserved_keys(self._callback(o), check_circular=self._check_circular)
+
+
+_QUOTED_CLASS_KEY = json.dumps(CLASS_KEY)
+_QUOTED_MODULE_KEY = json.dumps(MODULE_KEY)
+_QUOTED_ESCAPE_KEY = json.dumps(ESCAPE_KEY)
 
 
 def _encode_dataclass_fields(obj: Any) -> dict[str, Any]:
@@ -219,25 +338,6 @@ def _encode_dataclass_fields(obj: Any) -> dict[str, Any]:
     return result
 
 
-def _get_object_module(obj: Any) -> str:
-    """
-    Get the name of the module from which the given object was created.
-    Args:
-        obj (object): Any object.
-    Return:
-        str - The name of the module from which the given object was created.
-    """
-    try:
-        module_name = str(obj.__module__)
-    except AttributeError:
-        module_name = _get_type_module(obj.__class__)
-    # Keep __main__ as is - the decoder will handle it via class registry fallback
-    return module_name
-
-    # Remark 1: Builtin objects don't have a __module__ attribute.
-    # Remark 2: inspect.getmodule(obj) should work but it doesn't.
-
-
 # Expressions used to find module names (compiled once at import time):
 __class_expression = re.compile(r"^<class '([a-zA-Z0-9._]*)'>")
 __type_expression = re.compile(r"^<type '([a-zA-Z0-9._]*)'>")
@@ -249,15 +349,21 @@ def _get_type_module(the_type: type[Any]) -> str:
     Args:
         t (type): The type for which the module is requested.
     Return:
-        str - The name of the module containing the given type.
+        str - The name of the module containing the given type, `builtins` for a builtin type.
     """
-    # 1) Extract the name of the module from str(type).
+    # A class names its module in `__module__`, `builtins` for a builtin type:
+    module_name = getattr(the_type, "__module__", None)
+    if isinstance(module_name, str) and module_name:
+        return module_name
+
+    # Otherwise (a class that overrides `__module__`, say):
+    # 1) Extract the dotted name of the type from str(type).
     # 2) Get the chain of submodules separated by dots.
-    # 3) Join them together while getting rid of the last one.
+    # 3) Join them together while getting rid of the last one, the type's own name.
     the_type_str = str(the_type)
-    if search_result := __class_expression.search(the_type_str):
-        return ".".join(search_result.group(1).split(".")[:-1])
-    elif search_result := __type_expression.search(the_type_str):
-        return ".".join(search_result.group(1).split(".")[:-1])
-    else:
-        return "builtins"
+    search_result = __class_expression.search(the_type_str) or __type_expression.search(the_type_str)
+    if search_result:
+        module_name = ".".join(search_result.group(1).split(".")[:-1])
+        # A name with no module part is a builtin:
+        return module_name or "builtins"
+    return "builtins"
