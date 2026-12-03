@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [v0.10.0] - 2026-12-03
 
 ### Changed
 - **The marker always names the real class (Breaking)**: the encoder writes `__class__` and `__module__` from the object's own class every time, even when the object's attributes include a `__module__`, and a `__class__` or `__module__` key that a registered encoding function, a `__json_encode__()` method or an object's `__dict__` returns is kept as data, which the decoding side gets back, instead of replacing the marker. To share one encoding function between related types, register it, and a decoder, for each type.
