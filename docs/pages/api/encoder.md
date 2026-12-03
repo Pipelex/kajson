@@ -177,14 +177,14 @@ def json_encode_fixed_timezone(t: datetime.timezone) -> Dict[str, Any]:
 
 ## Automatic Metadata Handling
 
-**Important:** You'll notice that the built-in encoders above don't include `__class__` and `__module__` fields in their returned dictionaries. This is because `UniversalJSONEncoder` automatically adds these metadata fields to enable object reconstruction during decoding.
+**Important:** You'll notice that the built-in encoders above don't include `__class__` and `__module__` fields in their returned dictionaries. This is because `UniversalJSONEncoder` adds these metadata fields itself to enable object reconstruction during decoding.
 
 ### How It Works
 
 When you register an encoder function, the `UniversalJSONEncoder` will:
 
 1. Call your encoder function to get the data dictionary
-2. Automatically add `__class__` and `__module__` fields if they're not already present
+2. Add the `__class__` and `__module__` fields, always naming the object's real class and module
 3. Use these fields during decoding to reconstruct the original object type
 
 ### Example
@@ -204,22 +204,33 @@ def encode_point(point: Point) -> Dict[str, Any]:
 # }
 ```
 
-### When to Include Metadata Explicitly
+### The Keys Your Encoder Returns Are Data
 
-You should only include `__class__` and `__module__` explicitly when you want to override the automatic detection, such as:
+The encoder never takes the marker from the dictionary an encoding function, a `__json_encode__()` method or an object's `__dict__` gives. If that dictionary holds a `__class__` or `__module__` key, kajson keeps it as data, under the escape entry described in [Reserved Keys in Data](#reserved-keys-in-data), and writes the marker of the object's real class beside it. The decoder hands your decoding function the dictionary your encoder returned, keys included.
 
-- Using one encoder for multiple related types
-- Encoding with a different class name than the actual type
-- Creating cross-compatible encodings between different class hierarchies
+To use one encoding function for several related types, register it for each of them, along with a decoder for each:
 
 ```python
 def encode_shape(shape: Union[Circle, Rectangle]) -> Dict[str, Any]:
-    return {
-        "area": shape.area(),
-        "__class__": "Shape",  # Override: use base class name
-        "__module__": "geometry",
-    }
+    return {"area": shape.area(), "dimensions": shape.dimensions()}
+
+
+for shape_class in (Circle, Rectangle):
+    kajson.UniversalJSONEncoder.register(shape_class, encode_shape)
 ```
+
+## Reserved Keys in Data
+
+A JSON object holding `__class__` is read back as a class marker, so the encoder makes sure no dictionary that is data reaches the JSON with one. Every dictionary it writes as data, a plain `dict` at any depth or the dictionary built for an object, has its reserved keys, `__class__`, `__module__` and `__kajson_escaped__`, moved into one `__kajson_escaped__` entry, a list of `[key, value]` pairs:
+
+```python
+kajson.dumps({"name": "x", "__class__": "Foo"})
+# {"name": "x", "__kajson_escaped__": [["__class__", "Foo"]]}
+```
+
+The decoder takes that entry out of every JSON object, reads the marker, if any, from what remains, and puts the keys back, so the dictionary comes back with every key it had. JSON that holds no reserved key outside the markers is written exactly as before.
+
+Escaping needs a walk over the dictionaries, lists and tuples in Python, whereas the standard library writes them in C. So `encode()`, which `kajson.dumps` uses, first encodes the object without walking, then checks the result for reserved keys beyond the markers it wrote, and only when it finds one encodes the object again with escaping. In that case the encoding functions and `__json_encode__()` methods of the objects it holds run twice, so keep them free of side effects. `iterencode()`, which `kajson.dump` uses, always escapes as it goes.
 
 ## Custom Encoder Implementation
 

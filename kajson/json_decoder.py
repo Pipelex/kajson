@@ -39,6 +39,7 @@ from pydantic.dataclasses import is_pydantic_dataclass, rebuild_dataclass
 from kajson.class_registry_abstract import ClassRegistryAbstract
 from kajson.exceptions import KajsonDecoderError
 from kajson.kajson_manager import KajsonManager
+from kajson.reserved_keys import CLASS_KEY, ESCAPE_KEY, pop_escaped_keys, restore_escaped_keys
 
 DECODER_LOGGER_CHANNEL_NAME = "kajson.decoder"
 IS_DECODER_FALLBACK_ENABLED = False
@@ -397,8 +398,10 @@ class UniversalJSONDecoder(json.JSONDecoder):
         """
         Universal decoder for JSON objects encoded using the UniversalJSONEncoder.
 
-        A dict without a `__class__` marker is returned as is. For a dict with one, the
-        decoder checks the marker, resolves the class it names (explicit registry, then an
+        The escape entry the encoder writes for a dict's reserved keys is taken out
+        first and its keys are put back once the marker, if any, is removed, so they
+        reach the rebuilt object as data. A dict without a `__class__` marker is then
+        returned as a dict. For a dict with one, the decoder checks the marker, resolves the class it names (explicit registry, then an
         imported module, then the global registry, then an import), checks that the result
         is a class and rebuilds the object. Permissive mode tries a registered decoder,
         `__json_decode__`, the pydantic or enum strategy, then the class's constructor
@@ -412,14 +415,21 @@ class UniversalJSONDecoder(json.JSONDecoder):
         Return:
             object - A Python object corresponding to the provided JSON object.
         Raises:
-            KajsonDecoderError: When the marker is malformed, the class cannot be
-                resolved or is not a class, safe mode refuses it, or rebuilding fails.
+            KajsonDecoderError: When the escape entry or the marker is malformed, the
+                class cannot be resolved or is not a class, safe mode refuses it, or
+                rebuilding fails.
         """
+        escaped_keys = pop_escaped_keys(the_dict) if ESCAPE_KEY in the_dict else None
+
         # Base object:
-        if "__class__" not in the_dict:
+        if CLASS_KEY not in the_dict:
+            if escaped_keys:
+                restore_escaped_keys(the_dict, escaped_keys)
             return the_dict
 
         class_name, module_name = self._pop_marker(the_dict)
+        if escaped_keys:
+            restore_escaped_keys(the_dict, escaped_keys)
         the_class = self._resolve_marker_class(class_name=class_name, module_name=module_name)
         if not isinstance(the_class, type):
             msg = f"Class marker {_quote_name(class_name)} in module {_quote_name(module_name)} does not name a class"

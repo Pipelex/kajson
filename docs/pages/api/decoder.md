@@ -121,6 +121,10 @@ def get_registered_decoder(cls, obj_type: Type[Any]) -> Callable[[dict[str, Any]
 
 The decoder registered for `obj_type`, or `None`.
 
+### Reserved Keys
+
+Before reading a class marker, the decoder takes the `__kajson_escaped__` entry out of the JSON object, the list of `[key, value]` pairs the encoder writes for a dictionary's reserved keys (see [Reserved Keys in Data](encoder.md#reserved-keys-in-data)). Once the marker, if any, is removed, it puts those keys back, so a plain dictionary comes back with every key it had, and a registered decoder or `__json_decode__()` receives the keys the object's encoder returned. It does this in both the default mode and safe mode. An entry that is not a list of pairs, holds a key other than `__class__`, `__module__` and `__kajson_escaped__`, holds a key twice, or holds a key the object also holds outside it raises `KajsonDecoderError`.
+
 ## Built-in Decoders
 
 Kajson includes built-in decoders for common types:
@@ -356,16 +360,17 @@ class Rectangle(Shape):
 
 def decode_shape(data: Dict[str, Any]) -> Shape:
     """Decode different shape types"""
-    if "__circle__" in data:
+    if "radius" in data:
         return Circle(data["radius"])
-    elif "__rectangle__" in data:
+    elif "width" in data and "height" in data:
         return Rectangle(data["width"], data["height"])
     else:
         raise ValueError("Unknown shape type")
 
 
-# Register for base class
-kajson.UniversalJSONDecoder.register(Shape, decode_shape)
+# The marker always names the object's real class, so register the decoder for each one
+for shape_class in (Circle, Rectangle):
+    kajson.UniversalJSONDecoder.register(shape_class, decode_shape)
 ```
 
 ## Integration with Pydantic

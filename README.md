@@ -185,7 +185,7 @@ data = kajson.dumps(my_object)
 
 Kajson extends the standard JSON encoder/decoder by:
 
-1. **Type Preservation**: Adds `__class__` and `__module__` metadata to JSON objects
+1. **Type Preservation**: Adds `__class__` and `__module__` metadata to JSON objects, while a dictionary that holds those keys as data keeps them through the round trip
 2. **Smart Decoding**: Automatically reconstructs original Python objects
 3. **Registry System**: Allows registration of custom encoders/decoders
 4. **Pydantic Integration**: Special handling for Pydantic models and validation

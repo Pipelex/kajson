@@ -57,7 +57,8 @@ Every problem with a class marker raises `KajsonDecoderError`, in both the defau
 - a `__class__` without a `__module__`, or a `__class__` or `__module__` that is not a string;
 - a name that is not found, or a subscripted generic name such as `Box[int]` whose base class `Box` is not found;
 - a name that resolves to something other than a class, such as a function;
-- a malformed `timedelta` payload.
+- a malformed `timedelta` payload;
+- a malformed `__kajson_escaped__` entry, the list of `[key, value]` pairs in which the encoder keeps a dictionary's reserved keys: one that is not a list of pairs, names a key other than `__class__`, `__module__` and `__kajson_escaped__`, names a key twice, or names a key the object also holds outside it.
 
 With `safe=True`, the decoder also refuses, with `KajsonDecoderError` raised before anything runs, a module outside `importable_packages`, a class it would rebuild by calling its constructor, a pydantic class or enum whose construction is overridden, and a pydantic class whose fields would run such code or import a module.
 

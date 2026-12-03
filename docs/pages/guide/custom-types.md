@@ -105,6 +105,8 @@ restored = kajson.loads(json_str)
 assert red == restored
 ```
 
+The dictionary `__json_encode__()` returns is data. kajson adds the `__class__` and `__module__` marker of the object's real class to it, and if the dictionary already holds one of those keys, kajson keeps it as data instead of reading it as the marker, so `__json_decode__()` gets it back. A method that returns `{"__class__": "Other"}` therefore no longer makes the object decode as `Other`.
+
 ### Complex Custom Types
 
 ```python

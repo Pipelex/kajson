@@ -236,24 +236,55 @@ class TestUniversalJSONEncoder:
 
         assert f"Type {type(test_obj)} is not JSON serializable" in str(excinfo.value)
 
-    def test_default_preserves_existing_class_and_module(self, setup_encoder: UniversalJSONEncoder) -> None:
-        """Test that existing __class__ and __module__ in dict are preserved."""
+    def test_default_writes_real_class_over_hook_keys(self, setup_encoder: UniversalJSONEncoder) -> None:
+        """A hook's own __class__ and __module__ keys are data: escaped, while the marker names the real class."""
         encoder = setup_encoder
+        hook_dict: Dict[str, Any] = {
+            "data": "test",
+            "__class__": "CustomClass",
+            "__module__": "custom.module",
+        }
 
         class MockWithExistingMetadata:
             def __json_encode__(self) -> Dict[str, Any]:
-                return {
-                    "data": "test",
-                    "__class__": "CustomClass",
-                    "__module__": "custom.module",
-                }
+                return hook_dict
 
         test_obj = MockWithExistingMetadata()
         result = encoder.default(test_obj)
 
-        assert result["__class__"] == "CustomClass"
-        assert result["__module__"] == "custom.module"
-        assert result["data"] == "test"
+        assert result == {
+            "data": "test",
+            "__kajson_escaped__": [["__class__", "CustomClass"], ["__module__", "custom.module"]],
+            "__class__": "MockWithExistingMetadata",
+            "__module__": "tests.unit.test_json_encoder",
+        }
+        # The dict the hook handed over is left as it was.
+        assert hook_dict == {"data": "test", "__class__": "CustomClass", "__module__": "custom.module"}
+
+    def test_default_does_not_write_into_hook_dict(self, setup_encoder: UniversalJSONEncoder) -> None:
+        """The marker is added to a copy, never to the dict a hook returned."""
+        encoder = setup_encoder
+        hook_dict: Dict[str, Any] = {"data": "test"}
+
+        class MockReturningSharedDict:
+            def __json_encode__(self) -> Dict[str, Any]:
+                return hook_dict
+
+        result = encoder.default(MockReturningSharedDict())
+
+        assert result == {"data": "test", "__class__": "MockReturningSharedDict", "__module__": "tests.unit.test_json_encoder"}
+        assert hook_dict == {"data": "test"}
+
+    def test_default_refuses_hook_returning_non_dict(self, setup_encoder: UniversalJSONEncoder) -> None:
+        """A hook must return a dict."""
+        encoder = setup_encoder
+
+        class MockReturningList:
+            def __json_encode__(self) -> list[int]:
+                return [1, 2]
+
+        with pytest.raises(UnijsonEncoderError, match="gave a list, where a dict is expected"):
+            encoder.default(MockReturningList())
 
     def test_integration_with_json_dumps(self) -> None:
         """Test integration with json.dumps."""
@@ -279,9 +310,10 @@ class TestUniversalJSONEncoder:
 
         test_obj = MockNoModule("test", 42)
 
-        # Encode the object - this should trigger the fallback to _get_type_module
+        # Encode the object - this should trigger the fallback to _get_type_module,
+        # which cannot read the class's module either and names no module part.
         result = encoder.default(test_obj)
-        assert result["__module__"] == ""
+        assert result["__module__"] == "builtins"
 
     def test_object_module_detection_main_handling(self, setup_encoder: UniversalJSONEncoder) -> None:
         """Test module detection with __main__ module handling - should preserve __main__."""
@@ -296,11 +328,11 @@ class TestUniversalJSONEncoder:
         assert result["__module__"] == "__main__"
 
     def test_type_module_detection_with_builtin_types(self) -> None:
-        """Test _get_type_module directly with built-in types (covers lines 210-218)."""
-        # Built-in types return an empty module name
-        assert _get_type_module(int) == ""
-        assert _get_type_module(str) == ""
-        assert _get_type_module(list) == ""
+        """Built-in types are named in the builtins module, where the decoder finds them."""
+        assert _get_type_module(int) == "builtins"
+        assert _get_type_module(str) == "builtins"
+        assert _get_type_module(list) == "builtins"
+        assert _get_type_module(bytes) == "builtins"
 
     def test_type_module_detection_with_class_pattern(self) -> None:
         """Test _get_type_module with class pattern (covers lines 213-214)."""
@@ -308,26 +340,22 @@ class TestUniversalJSONEncoder:
         # Depending on the test runner, the module can be '__main__' or the actual test module path
         assert result in {"__main__", "tests.unit.test_json_encoder"}
 
-    def test_type_module_detection_with_type_pattern(self, mocker: MockerFixture) -> None:
-        """Test _get_type_module with type pattern (covers lines 215-216)."""
-        original_str = str
+    @pytest.mark.parametrize(
+        ("type_repr", "expected_module"),
+        [
+            ("<class 'some.module.TypeName'>", "some.module"),
+            ("<type 'some.module.TypeName'>", "some.module"),
+            ("<class 'TypeName'>", "builtins"),
+            ("<unknown 'SomeWeirdType'>", "builtins"),
+        ],
+    )
+    def test_type_module_detection_from_type_repr(self, type_repr: str, expected_module: str) -> None:
+        """A class whose __module__ is not a string has its module read from str(type)."""
 
-        def mock_str(obj: Any) -> str:
-            if obj is MockClassWithDict:
-                return "<type 'some.module.TypeName'>"
-            return original_str(obj)
+        class ReprMeta(type):
+            @override
+            def __repr__(cls) -> str:
+                return type_repr
 
-        mocker.patch("kajson.json_encoder.str", side_effect=mock_str)
-        assert _get_type_module(MockClassWithDict) == "some.module"
-
-    def test_type_module_detection_fallback_to_builtins(self, mocker: MockerFixture) -> None:
-        """Test _get_type_module fallback to builtins when no pattern matches (covers lines 217-218)."""
-        original_str = str
-
-        def mock_str(obj: Any) -> str:
-            if obj is MockClassWithDict:
-                return "<unknown 'SomeWeirdType'>"
-            return original_str(obj)
-
-        mocker.patch("kajson.json_encoder.str", side_effect=mock_str)
-        assert _get_type_module(MockClassWithDict) == "builtins"
+        the_type = ReprMeta("TypeName", (), {"__module__": None})
+        assert _get_type_module(the_type) == expected_module
