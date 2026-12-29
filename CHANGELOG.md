@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.10.1] - 2026-12-29
+
+### Added
+- **Daily dependency canary**: a scheduled workflow installs the newest dependency versions kajson's declared ranges allow, runs the test suite on every supported Python and uses the built wheel in a clean environment, so a dependency release that breaks a fresh `pip install kajson` is noticed within a day. `CONTRIBUTING.md` says what to do when it is red. The library's own code is the same as in v0.10.0.
+
 ## [v0.10.0] - 2026-12-03
 
 ### Changed
