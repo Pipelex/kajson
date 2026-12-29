@@ -115,6 +115,16 @@ make cleanall           # Remove all derived files and virtual env
 - Test edge cases and error conditions
 - Integration tests for encoder/decoder combinations are especially valuable
 
+## The Dependency Canary
+
+The committed `uv.lock` hides a dependency release that breaks a fresh install: pull request CI runs on the locked versions, while an installed package gets the newest ones its ranges allow. `dependency-canary.yml` upgrades to those every day, runs the whole suite, then uses the built package in a clean environment. It also runs on a pull request that changes the workflow itself, and is not a required check.
+
+When it is red, a fresh install may be broken today:
+
+1. **Find the package.** The upgrade step prints every version that moved. Compare it with the last green run, or upgrade one suspect at a time with `uv lock --upgrade-package <package>`. A test that also fails on the locked versions has nothing to do with a dependency.
+2. **Adapt the code** when the fix is small and works on both the locked and the newest version. **Otherwise cap the range** just below the release that breaks, with a comment beside it saying what fails and what lifting the cap takes.
+3. **Release.** Published versions keep their ranges, so only a new release repairs a fresh install.
+
 ## Adding New Type Support
 
 When adding support for new types:

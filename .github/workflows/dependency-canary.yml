@@ -1,0 +1,93 @@
+name: Dependency canary
+
+# Early warning for a dependency release that breaks a fresh install. Pull request CI runs on the
+# committed uv.lock, while an installed `kajson` gets the newest version of every dependency its
+# declared ranges allow. This workflow upgrades to those versions every day, runs the test suite, then
+# uses the package from its built wheel. CONTRIBUTING.md says what to do when it is red.
+#
+# A scheduled run tests the default branch, `main`. A pull request that changes this file runs it too,
+# since a workflow the default branch does not hold yet cannot be dispatched.
+
+on:
+  schedule:
+    - cron: "37 6 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/dependency-canary.yml
+
+# A scheduled run never waits for, or cancels, a run another event started.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  latest-within-ranges:
+    name: Latest deps within ranges (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every supported version, since a release can break one alone.
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    env:
+      VIRTUAL_ENV: ${{ github.workspace }}/.venv
+      ENV: dev
+      UV_PYTHON: ${{ matrix.python-version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install dependencies
+        run: make install
+
+      # uv prints each version it moves, which is where to look first when a later step fails.
+      - name: Upgrade dependencies to the newest versions within ranges
+        run: uv lock --upgrade && uv sync --all-extras
+
+      # Not `make gha-tests`, which stops at the first failure: a red run should show everything that broke.
+      - name: Run tests
+        run: .venv/bin/pytest --quiet -m "not inference and not gha_disabled"
+
+      # A bare container has no system timezone files, so there the upgraded tzdata serves every zone.
+      - name: Run tests without the system timezone database
+        if: ${{ !cancelled() }}
+        run: PYTHONTZPATH=/nonexistent .venv/bin/pytest --quiet -m "not inference and not gha_disabled"
+
+      # The wheel alone, in an environment without the development dependencies, as `pip install` makes it.
+      - name: Use the built wheel in a fresh environment
+        if: ${{ !cancelled() }}
+        run: |
+          uv build --wheel --out-dir "$RUNNER_TEMP/dist"
+          uv venv "$RUNNER_TEMP/fresh"
+          uv pip install --python "$RUNNER_TEMP/fresh/bin/python" "$RUNNER_TEMP"/dist/*.whl
+          uv pip freeze --python "$RUNNER_TEMP/fresh/bin/python"
+          cd "$RUNNER_TEMP"
+          fresh/bin/python -I - <<'PY'
+          from datetime import datetime, timezone
+
+          import kajson
+          from pydantic import BaseModel
+
+
+          class Inner(BaseModel):
+              count: int
+
+
+          class Outer(BaseModel):
+              inner: Inner
+              items: list[Inner]
+              at: datetime
+
+
+          original = Outer(inner=Inner(count=1), items=[Inner(count=2)], at=datetime(2026, 1, 1, tzinfo=timezone.utc))
+          assert kajson.loads(kajson.dumps(original)) == original
+          PY
+
+      - name: The interpreter is the one this job names
+        run: .venv/bin/python -c 'import sys; want = "${{ matrix.python-version }}"; got = "%d.%d" % sys.version_info[:2]; assert got == want, f"ran {got}, expected {want}"'
